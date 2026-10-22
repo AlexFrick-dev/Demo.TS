@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 510" width="1200" height="612" font-family="Segoe UI, Arial, sans-serif" font-size="14">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#555"/>
+    </marker>
+    <style>
+      .src{fill:#fff4e0;stroke:#d08a00;stroke-width:1.5}
+      .mod{fill:#e3efff;stroke:#2f6fd0;stroke-width:1.5}
+      .bus{fill:#f1e6ff;stroke:#7a3fc4;stroke-width:1.5}
+      .db{fill:#e4f6e8;stroke:#2e9a4a;stroke-width:1.5}
+      .viz{fill:#ffe6e6;stroke:#c63c3c;stroke-width:1.5}
+      .t{text-anchor:middle;fill:#222}
+      .s{text-anchor:middle;fill:#666;font-size:12px}
+      .l{fill:#555;font-size:12px}
+      .e{stroke:#555;stroke-width:1.5;fill:none;marker-end:url(#a)}
+      .e2{stroke:#555;stroke-width:1.5;fill:none;marker-end:url(#a);marker-start:url(#a)}
+    </style>
+  </defs>
+    <rect width="1000" height="510" fill="#ffffff"/>
+
+  <!-- UI модулей -->
+  <rect class="viz" x="100" y="36" width="220" height="56" rx="8"/>
+  <rect x="110" y="46" width="22" height="16" rx="2" fill="#fff" stroke="#c63c3c"/><path d="M110,50 H132" stroke="#c63c3c"/>
+  <text class="t" x="210" y="60">UI DCA</text><text class="s" x="210" y="78">создание справочников</text>
+  <path class="e2" d="M210,94 V138"/>
+  <rect class="viz" x="420" y="36" width="220" height="56" rx="8"/>
+  <rect x="430" y="46" width="22" height="16" rx="2" fill="#fff" stroke="#c63c3c"/><path d="M430,50 H452" stroke="#c63c3c"/>
+  <text class="t" x="530" y="60">UI TS</text><text class="s" x="530" y="78">заполнение адресами OPC UA</text>
+  <path class="e2" d="M530,94 V138"/>
+
+  <path class="e" d="M642,64 H678"/><text class="l" x="660" y="16" text-anchor="middle">ссылки на</text><text class="l" x="660" y="30" text-anchor="middle">дашборды</text>
+
+  <!-- Grafana -->
+  <rect class="viz" x="680" y="36" width="220" height="56" rx="8"/>
+  <g fill="#c63c3c"><rect x="696" y="70" width="6" height="12"/><rect x="705" y="62" width="6" height="20"/><rect x="714" y="66" width="6" height="16"/><rect x="723" y="56" width="6" height="26"/></g>
+  <text class="t" x="800" y="60">Grafana</text><text class="s" x="800" y="78">дашборды</text>
+  <path class="e" d="M700,92 V258 H652"/><text class="l" x="708" y="160">SQL</text><text class="l" x="708" y="175">чтение рядов</text><text class="l" x="708" y="190">для дашбордов</text>
+
+  <!-- Модули (форма UML-компонента) -->
+  <rect class="mod" x="100" y="140" width="220" height="60" rx="6"/>
+  <rect class="mod" x="92" y="152" width="16" height="10"/><rect class="mod" x="92" y="176" width="16" height="10"/>
+  <text class="t" x="215" y="166">Модуль DCA</text><text class="s" x="215" y="184">сбор данных, операции</text>
+
+  <rect class="mod" x="420" y="140" width="220" height="60" rx="6"/>
+  <rect class="mod" x="412" y="152" width="16" height="10"/><rect class="mod" x="412" y="176" width="16" height="10"/>
+  <text class="t" x="535" y="166">Модуль TS</text><text class="s" x="535" y="184">запись и чтение параметров</text>
+
+  <!-- Базы (цилиндры) -->
+  <path class="db" d="M195,245 V315 A55,10 0 0 0 305,315 V245"/>
+  <ellipse class="db" cx="250" cy="245" rx="55" ry="10"/>
+  <text class="t" x="250" y="285">PostgreSQL</text><text class="s" x="250" y="303">база DCA</text>
+  <path class="e2" d="M250,202 V233"/>
+
+  <path class="db" d="M490,245 V330 A80,12 0 0 0 650,330 V245"/>
+  <ellipse class="db" cx="570" cy="245" rx="80" ry="12"/>
+  <text class="t" x="570" y="274">TimescaleDB</text>
+  <text class="s" x="570" y="298">реляционные таблицы</text>
+  <text class="s" x="570" y="316">гипертаблица</text>
+  <path class="e2" d="M570,202 V231"/>
+
+  <!-- Шина -->
+  <rect class="bus" x="100" y="370" width="540" height="110" rx="20"/>
+  <text class="t" x="370" y="392">RabbitMQ — шина обмена между модулями</text>
+  <path class="e" d="M312,440 H350"/><text class="l" x="130" y="444">справочники тех. параметров</text>
+  <path class="e2" d="M120,202 V368"/>
+  <path class="e2" d="M440,202 V368"/>
+
+  <!-- Telegraf (шестиугольник — агент) -->
+  <polygon class="src" points="760,290 775,262 895,262 910,290 895,318 775,318"/>
+  <text class="t" x="835" y="287">Telegraf</text><text class="s" x="835" y="304">агент сбора</text>
+  <path class="e" d="M760,290 H652"/><text class="l" x="664" y="283">запись значений</text><text class="l" x="664" y="305">SQL INSERT</text>
+  <path class="e" d="M835,318 V368"/><text class="l" x="842" y="338">опрос тегов</text><text class="l" x="842" y="353">OPC UA</text>
+
+  <!-- Симулятор OPC UA: один контейнер, генерация внутри сервера -->
+  <rect class="src" x="690" y="370" width="290" height="110" rx="8"/>
+  <text class="t" x="835" y="392">Симулятор OPC UA</text>
+  <rect x="702" y="402" width="110" height="66" rx="6" fill="#ffffff" stroke="#d08a00"/>
+  <path d="M710,414 q6,-12 12,0 t12,0" stroke="#d08a00" stroke-width="2" fill="none"/>
+  <text class="t" x="757" y="440">Генераторы</text><text class="s" x="757" y="458">тех. параметров</text>
+  <path class="e" d="M812,435 H860"/><text class="l" x="836" y="428" text-anchor="middle">таймер</text>
+  <rect x="862" y="402" width="106" height="66" rx="6" fill="#ffffff" stroke="#d08a00"/>
+  <g fill="#ffffff" stroke="#d08a00"><rect x="870" y="408" width="8" height="14"/><rect x="881" y="408" width="8" height="14"/><rect x="892" y="408" width="8" height="14"/></g>
+  <g><circle cx="874" cy="412" r="1.6" fill="#2e9a4a"/><circle cx="885" cy="412" r="1.6" fill="#d08a00"/><circle cx="896" cy="412" r="1.6" fill="#2e9a4a"/></g>
+  <text class="t" x="915" y="440">Сервер</text><text class="s" x="915" y="458">теги OPC UA</text>
+</svg>
