@@ -1,0 +1,30 @@
+# Сборка .NET
+[Bb]in/
+[Oo]bj/
+[Pp]ackages/
+.packages/
+*.user
+*.suo
+.vs/
+
+# IDE
+.idea/
+.vscode/
+*.DotSettings.user
+
+# UI (Node)
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Стенд: файлы, которые пишут скрипты и модуль TS
+deploy/.env
+deploy/telegraf/conf.d/inputs.generated.conf
+
+# Логи
+*.log
+logs/
+
+# ОС
+Thumbs.db
+.DS_Store

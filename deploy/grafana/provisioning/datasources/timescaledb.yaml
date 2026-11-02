@@ -1,0 +1,20 @@
+# Источник данных стенда: база TS на TimescaleDB, роль ts_viewer — только SELECT
+# на справочники сигналов, измерения и ряды. Пароль — TS_VIEWER_PASSWORD сервиса grafana в compose.yaml.
+apiVersion: 1
+
+datasources:
+  - name: TimescaleDB
+    uid: ts-stand-tsdb
+    type: grafana-postgresql-datasource
+    url: ts-db:5432
+    user: ts_viewer
+    isDefault: true
+    editable: false
+    jsonData:
+      database: ts
+      sslmode: disable
+      postgresVersion: 1700
+      timescaledb: true
+      timeInterval: 100ms
+    secureJsonData:
+      password: $TS_VIEWER_PASSWORD

@@ -1,0 +1,147 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1320 580" width="1320" height="580" font-family="Segoe UI, Arial, sans-serif" font-size="14">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#555"/>
+    </marker>
+    <style>
+      .ht{fill:#fff4e0;stroke:#d08a00;stroke-width:1.5}
+      .rl{fill:#e3efff;stroke:#2f6fd0;stroke-width:1.5}
+      .ct{fill:#ffe6e6;stroke:#c63c3c;stroke-width:1.5}
+      .ms{fill:#e4f6e8;stroke:#2e9a4a;stroke-width:1.5}
+      .cl{fill:#e0f7fa;stroke:#1a9bb0;stroke-width:1.5}
+      .fn{fill:#f0f0e0;stroke:#8a8a3a;stroke-width:1.5}
+      .st{fill:#f1e6ff;stroke:#7a3fc4;stroke-width:1.5}
+      .zn{fill:none;stroke:#999;stroke-width:1;stroke-dasharray:6 4}
+      .t{text-anchor:middle;fill:#222}
+      .s{text-anchor:middle;fill:#666;font-size:12px}
+      .l{fill:#555;font-size:12px}
+      .rg{text-anchor:middle;fill:#555;font-size:11px}
+      .pt{text-anchor:middle;fill:#b05a00;font-size:11px}
+      .h{font-size:18px;fill:#222}
+      .e{stroke:#555;stroke-width:1.5;fill:none;marker-end:url(#a)}
+    </style>
+  </defs>
+  <rect width="1320" height="580" fill="#ffffff"/>
+  <text class="h" x="40" y="40">Трубопрокатный цех — участок горячего проката и отделки</text>
+  <text class="l" x="40" y="62">Путь металла: круглая заготовка → мерная заготовка → гильза → черновая труба → труба</text>
+  <rect class="st" x="40" y="100" width="160" height="80" rx="8"/>
+  <text class="l" x="48" y="116">1</text>
+  <text class="t" x="120.0" y="134">Склад заготовок</text>
+  <text class="s" x="120.0" y="168">круглая заготовка</text>
+  <rect class="ht" x="256" y="100" width="160" height="80" rx="8"/>
+  <text class="l" x="264" y="116">2</text>
+  <text class="t" x="336.0" y="134">Нагревательная печь</text>
+  <text class="s" x="336.0" y="168">шагающие балки</text>
+  <rect class="ct" x="472" y="100" width="160" height="80" rx="8"/>
+  <text class="l" x="480" y="116">3</text>
+  <text class="t" x="552.0" y="134">Пила горячего реза</text>
+  <text class="s" x="552.0" y="168">порезка на мерные</text>
+  <rect class="ht" x="688" y="100" width="160" height="80" rx="8"/>
+  <text class="l" x="696" y="116">4</text>
+  <text class="t" x="768.0" y="134">Печь выдержки</text>
+  <text class="s" x="768.0" y="168">выравнивание t°</text>
+  <rect class="ms" x="904" y="100" width="160" height="80" rx="8"/>
+  <text class="l" x="912" y="116">5</text>
+  <text class="t" x="984.0" y="134">Зацентровщик</text>
+  <text class="s" x="984.0" y="168">центровое отверстие</text>
+  <rect class="rl" x="1120" y="100" width="160" height="80" rx="8"/>
+  <text class="l" x="1128" y="116">6</text>
+  <text class="t" x="1200.0" y="134">Прошивной стан</text>
+  <text class="s" x="1200.0" y="168">заготовка → гильза</text>
+  <rect class="rl" x="1120" y="260" width="160" height="80" rx="8"/>
+  <text class="l" x="1128" y="276">7</text>
+  <text class="t" x="1200.0" y="294">Непрерывный стан</text>
+  <text class="s" x="1200.0" y="328">PQF, удерж. оправка</text>
+  <rect class="rl" x="904" y="260" width="160" height="80" rx="8"/>
+  <text class="l" x="912" y="276">8</text>
+  <text class="t" x="984.0" y="286">Извлекательно-</text>
+  <text class="t" x="984.0" y="303">калибровочный стан</text>
+  <text class="s" x="984.0" y="328">извлечение оправки</text>
+  <rect class="ht" x="688" y="260" width="160" height="80" rx="8"/>
+  <text class="l" x="696" y="276">9</text>
+  <text class="t" x="768.0" y="286">Подогревательная</text>
+  <text class="t" x="768.0" y="303">печь</text>
+  <text class="s" x="768.0" y="328">перед калибровкой</text>
+  <rect class="rl" x="472" y="260" width="160" height="80" rx="8"/>
+  <text class="l" x="480" y="276">10</text>
+  <text class="t" x="552.0" y="294">Калибровочный стан</text>
+  <text class="s" x="552.0" y="328">готовый диаметр</text>
+  <rect class="ms" x="256" y="260" width="160" height="80" rx="8"/>
+  <text class="l" x="264" y="276">11</text>
+  <text class="t" x="336.0" y="286">Горячее измерение</text>
+  <text class="t" x="336.0" y="303">геометрии</text>
+  <text class="s" x="336.0" y="328">лазер, ~900 °C</text>
+  <rect class="cl" x="40" y="260" width="160" height="80" rx="8"/>
+  <text class="l" x="48" y="276">12</text>
+  <text class="t" x="120.0" y="294">Холодильник</text>
+  <text class="s" x="120.0" y="328">стеллаж охлаждения</text>
+  <rect class="ct" x="40" y="420" width="160" height="80" rx="8"/>
+  <text class="l" x="48" y="436">13</text>
+  <text class="t" x="120.0" y="454">Холодные пилы</text>
+  <text class="s" x="120.0" y="488">торцевание труб</text>
+  <rect class="fn" x="256" y="420" width="160" height="80" rx="8"/>
+  <text class="l" x="264" y="436">14</text>
+  <text class="t" x="336.0" y="454">Правильная машина</text>
+  <text class="s" x="336.0" y="488">правка</text>
+  <rect class="ms" x="472" y="420" width="160" height="80" rx="8"/>
+  <text class="l" x="480" y="436">15</text>
+  <text class="t" x="552.0" y="446">Неразрушающий</text>
+  <text class="t" x="552.0" y="463">контроль</text>
+  <text class="s" x="552.0" y="488">НК</text>
+  <rect class="ms" x="688" y="420" width="160" height="80" rx="8"/>
+  <text class="l" x="696" y="436">16</text>
+  <text class="t" x="768.0" y="454">ОТК и маркировка</text>
+  <text class="s" x="768.0" y="488">приёмка</text>
+  <rect class="st" x="904" y="420" width="160" height="80" rx="8"/>
+  <text class="l" x="912" y="436">17</text>
+  <text class="t" x="984.0" y="454">Склад труб</text>
+  <text class="s" x="984.0" y="488">готовые трубы</text>
+  <path class="e" d="M200,140.0 H254"/>
+  <text class="rg" x="228.0" y="133.0">РГ-1</text>
+  <path class="e" d="M416,140.0 H470"/>
+  <text class="rg" x="444.0" y="133.0">РГ-2</text>
+  <path class="e" d="M632,140.0 H686"/>
+  <text class="rg" x="660.0" y="133.0">РГ-3</text>
+  <path class="e" d="M848,140.0 H902"/>
+  <text class="rg" x="876.0" y="133.0">РГ-4</text>
+  <path class="e" d="M1064,140.0 H1118"/>
+  <text class="rg" x="1092.0" y="133.0">РГ-5</text>
+  <text class="pt" x="1092.0" y="157.0">ПТ-1</text>
+  <path class="e" d="M1200.0,180 V258"/>
+  <text class="rg" x="1224.0" y="224.0">РГ-6</text>
+  <text class="pt" x="1176.0" y="224.0">ПТ-2</text>
+  <path class="e" d="M1120,300.0 H1066"/>
+  <path class="e" d="M904,300.0 H850"/>
+  <text class="rg" x="876.0" y="293.0">РГ-7</text>
+  <path class="e" d="M688,300.0 H634"/>
+  <text class="rg" x="660.0" y="293.0">РГ-8</text>
+  <path class="e" d="M472,300.0 H418"/>
+  <text class="rg" x="444.0" y="293.0">РГ-9</text>
+  <path class="e" d="M256,300.0 H202"/>
+  <text class="rg" x="228.0" y="293.0">РГ-10</text>
+  <text class="pt" x="228.0" y="317.0">ПТ-3</text>
+  <path class="e" d="M120.0,340 V418"/>
+  <text class="rg" x="144.0" y="384.0">РГ-11</text>
+  <text class="pt" x="96.0" y="384.0">ПТ-4</text>
+  <path class="e" d="M200,460.0 H254"/>
+  <text class="rg" x="228.0" y="453.0">РГ-12</text>
+  <path class="e" d="M416,460.0 H470"/>
+  <text class="rg" x="444.0" y="453.0">РГ-13</text>
+  <path class="e" d="M632,460.0 H686"/>
+  <text class="rg" x="660.0" y="453.0">РГ-14</text>
+  <text class="pt" x="660.0" y="477.0">ПТ-5</text>
+  <path class="e" d="M848,460.0 H902"/>
+  <text class="rg" x="876.0" y="453.0">РГ-15</text>
+  <text class="pt" x="876.0" y="477.0">ПТ-6</text>
+  <rect class="zn" x="28" y="394" width="1048" height="118" rx="10"/>
+  <text class="l" x="36" y="408">отделка</text>
+  <rect class="ht" x="40" y="544" width="22" height="14" rx="3"/><text class="l" x="70" y="556">нагрев</text>
+  <rect class="rl" x="140" y="544" width="22" height="14" rx="3"/><text class="l" x="170" y="556">прокатка</text>
+  <rect class="ct" x="254" y="544" width="22" height="14" rx="3"/><text class="l" x="284" y="556">резка</text>
+  <rect class="cl" x="347" y="544" width="22" height="14" rx="3"/><text class="l" x="377" y="556">охлаждение</text>
+  <rect class="fn" x="475" y="544" width="22" height="14" rx="3"/><text class="l" x="505" y="556">отделка</text>
+  <rect class="ms" x="582" y="544" width="22" height="14" rx="3"/><text class="l" x="612" y="556">обработка / контроль</text>
+  <rect class="st" x="780" y="544" width="22" height="14" rx="3"/><text class="l" x="810" y="556">склад</text>
+  <text class="l" x="873" y="556">РГ — рольганг</text>
+  <text class="l" x="993" y="556" fill="#b05a00">ПТ — поперечный транспорт</text>
+</svg>

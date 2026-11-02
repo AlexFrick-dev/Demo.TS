@@ -1,0 +1,11 @@
+# Дашборды стенда — из файлов (папка dashboards), правки в UI не сохраняются.
+apiVersion: 1
+
+providers:
+  - name: ts-stand
+    folder: Стенд TS
+    type: file
+    allowUiUpdates: false
+    disableDeletion: true
+    options:
+      path: /var/lib/grafana/dashboards

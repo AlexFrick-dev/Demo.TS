@@ -1,0 +1,250 @@
+{
+  "uid": "ts-stand-measurements",
+  "title": "Измерения",
+  "description": "Ряды сигналов, привязанных к измерениям DCA. Отбор по подразделению (вместе с вложенными), операции и параметру; пустой фильтр — все.",
+  "tags": [
+    "ts-stand",
+    "timescaledb"
+  ],
+  "timezone": "browser",
+  "editable": false,
+  "graphTooltip": 1,
+  "refresh": "5s",
+  "time": {
+    "from": "now-15m",
+    "to": "now"
+  },
+  "timepicker": {
+    "refresh_intervals": [
+      "5s",
+      "10s",
+      "30s",
+      "1m",
+      "5m"
+    ]
+  },
+  "schemaVersion": 39,
+  "version": 1,
+  "templating": {
+    "list": [
+      {
+        "name": "unit",
+        "label": "Подразделение",
+        "description": "Мнемокод подразделения DCA; вложенные включаются: WBF — печь и её зоны",
+        "type": "textbox",
+        "query": "",
+        "current": {
+          "text": "",
+          "value": ""
+        },
+        "hide": 0
+      },
+      {
+        "name": "operation",
+        "label": "Операция",
+        "description": "Мнемокод технологической операции DCA",
+        "type": "textbox",
+        "query": "",
+        "current": {
+          "text": "",
+          "value": ""
+        },
+        "hide": 0
+      },
+      {
+        "name": "parameter",
+        "label": "Параметр",
+        "description": "Мнемокод технологического параметра DCA",
+        "type": "textbox",
+        "query": "",
+        "current": {
+          "text": "",
+          "value": ""
+        },
+        "hide": 0
+      },
+      {
+        "name": "signal",
+        "label": "Сигнал",
+        "description": "Сигналы отобранных измерений; каждый — свой график",
+        "type": "query",
+        "datasource": {
+          "type": "grafana-postgresql-datasource",
+          "uid": "ts-stand-tsdb"
+        },
+        "query": "SELECT DISTINCT ON (s.mnemocode) s.code AS __value, s.mnemocode || ' — ' || s.name AS __text\nFROM ts.measurement m\nJOIN ts.signal s ON s.id = m.signal_id\nWHERE ('$unit' = '' OR m.unitcode = '$unit' OR m.unitcode LIKE '$unit.%')\n  AND ('$operation' = '' OR m.operationcode = '$operation')\n  AND ('$parameter' = '' OR m.parametercode = '$parameter')\nORDER BY s.mnemocode",
+        "definition": "SELECT DISTINCT ON (s.mnemocode) s.code AS __value, s.mnemocode || ' — ' || s.name AS __text\nFROM ts.measurement m\nJOIN ts.signal s ON s.id = m.signal_id\nWHERE ('$unit' = '' OR m.unitcode = '$unit' OR m.unitcode LIKE '$unit.%')\n  AND ('$operation' = '' OR m.operationcode = '$operation')\n  AND ('$parameter' = '' OR m.parametercode = '$parameter')\nORDER BY s.mnemocode",
+        "refresh": 1,
+        "multi": true,
+        "includeAll": true,
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "table",
+      "title": "Измерения и последние значения",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "ts-stand-tsdb"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 10
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "ts-stand-tsdb"
+          },
+          "editorMode": "code",
+          "rawQuery": true,
+          "format": "table",
+          "rawSql": "SELECT coalesce(m.unitname, m.unitcode) AS \"Подразделение\",\n       coalesce(m.operationname, m.operationcode) AS \"Операция\",\n       coalesce(m.parametername, m.parametercode) || coalesce(', ' || m.unitmeasure, '') AS \"Параметр\",\n       CASE m.calculationmethod WHEN -1 THEN 'не задан' WHEN 0 THEN 'максимум' WHEN 1 THEN 'минимум' WHEN 2 THEN 'среднее'\n            WHEN 3 THEN 'первое' WHEN 4 THEN 'последнее' ELSE 'все точки' END AS \"Метод\",\n       s.mnemocode AS \"Сигнал\",\n       v.value AS \"Значение\",\n       v.time AS \"Время\"\nFROM ts.measurement m\nLEFT JOIN ts.signal s ON s.id = m.signal_id\nLEFT JOIN LATERAL (\n    SELECT value, time\n    FROM ts.signalvalue\n    WHERE signal = s.code AND time > now() - interval '1 day'\n    ORDER BY time DESC\n    LIMIT 1\n) v ON true\nWHERE ('$unit' = '' OR m.unitcode = '$unit' OR m.unitcode LIKE '$unit.%')\n  AND ('$operation' = '' OR m.operationcode = '$operation')\n  AND ('$parameter' = '' OR m.parametercode = '$parameter')\nORDER BY m.unitcode, m.operationcode, m.parametercode"
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Время"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "dateTimeAsLocal"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "${signal:text}",
+      "repeat": "signal",
+      "repeatDirection": "h",
+      "maxPerRow": 2,
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "ts-stand-tsdb"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 10,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "ts-stand-tsdb"
+          },
+          "editorMode": "code",
+          "rawQuery": true,
+          "format": "time_series",
+          "rawSql": "SELECT time_bucket_gapfill(($__interval_ms || ' ms')::interval, time) AS time,\n       locf(avg(value), prev => (SELECT value FROM ts.signalvalue\n                WHERE signal = $signal AND time < $__timeFrom() AND coalesce(quality, 0) < 2\n                ORDER BY time DESC LIMIT 1)) AS \"avg\",\n       locf(min(value), prev => (SELECT value FROM ts.signalvalue\n                WHERE signal = $signal AND time < $__timeFrom() AND coalesce(quality, 0) < 2\n                ORDER BY time DESC LIMIT 1)) AS \"min\",\n       locf(max(value), prev => (SELECT value FROM ts.signalvalue\n                WHERE signal = $signal AND time < $__timeFrom() AND coalesce(quality, 0) < 2\n                ORDER BY time DESC LIMIT 1)) AS \"max\"\nFROM ts.signalvalue\nWHERE signal = $signal\n  AND $__timeFilter(time)\n  AND coalesce(quality, 0) < 2\nGROUP BY 1\nORDER BY 1"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": false,
+            "lineInterpolation": "stepAfter"
+          },
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "orange"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "max"
+            },
+            "properties": [
+              {
+                "id": "custom.lineWidth",
+                "value": 0
+              },
+              {
+                "id": "custom.fillBelowTo",
+                "value": "min"
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 20
+              },
+              {
+                "id": "custom.hideFrom",
+                "value": {
+                  "legend": true,
+                  "tooltip": false,
+                  "viz": false
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "min"
+            },
+            "properties": [
+              {
+                "id": "custom.lineWidth",
+                "value": 0
+              },
+              {
+                "id": "custom.hideFrom",
+                "value": {
+                  "legend": true,
+                  "tooltip": false,
+                  "viz": false
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

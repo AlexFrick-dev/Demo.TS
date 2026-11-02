@@ -1,0 +1,79 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props" Condition="Exists('$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props')" />
+  <PropertyGroup>
+    <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
+    <Platform Condition=" '$(Platform)' == '' ">AnyCPU</Platform>
+    <ProjectGuid>{E2BFB52A-14A1-4301-8C99-39FC6BD01971}</ProjectGuid>
+    <OutputType>Library</OutputType>
+    <AppDesignerFolder>Properties</AppDesignerFolder>
+    <RootNamespace>Promatis.Demo.MES.TS.DCA.Data.NH</RootNamespace>
+    <AssemblyName>Promatis.Demo.MES.TS.DCA.Data.NH</AssemblyName>
+    <TargetFrameworkVersion>v4.6.2</TargetFrameworkVersion>
+    <FileAlignment>512</FileAlignment>
+    <Deterministic>true</Deterministic>
+    <TargetFrameworkProfile />
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
+    <DebugSymbols>true</DebugSymbols>
+    <DebugType>full</DebugType>
+    <Optimize>false</Optimize>
+    <OutputPath>bin\Debug\</OutputPath>
+    <DefineConstants>DEBUG;TRACE</DefineConstants>
+    <ErrorReport>prompt</ErrorReport>
+    <WarningLevel>4</WarningLevel>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|AnyCPU' ">
+    <DebugType>pdbonly</DebugType>
+    <Optimize>true</Optimize>
+    <OutputPath>bin\Release\</OutputPath>
+    <DefineConstants>TRACE</DefineConstants>
+    <ErrorReport>prompt</ErrorReport>
+    <WarningLevel>4</WarningLevel>
+    <DocumentationFile>bin\Release\Promatis.Demo.MES.TS.DCA.Data.NH.xml</DocumentationFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="NHibernate, Version=5.3.0.0, Culture=neutral, PublicKeyToken=aa95f207798dfdb4, processorArchitecture=MSIL">
+      <HintPath>..\.packages\NHibernate.5.3.13\lib\net461\NHibernate.dll</HintPath>
+    </Reference>
+    <Reference Include="Promatis.Data.NH, Version=2.3.81.0, Culture=neutral, processorArchitecture=MSIL">
+      <HintPath>..\.packages\Promatis.Data.NH.2.3.81\lib\net461\Promatis.Data.NH.dll</HintPath>
+    </Reference>
+    <Reference Include="Promatis.MES.Data.NH, Version=2.2.200.0, Culture=neutral, processorArchitecture=MSIL">
+      <HintPath>..\.packages\Promatis.MES.Data.NH.2.2.200\lib\net461\Promatis.MES.Data.NH.dll</HintPath>
+    </Reference>
+    <Reference Include="Promatis.MES.DCA.Domain, Version=2.0.328.0, Culture=neutral, processorArchitecture=MSIL">
+      <HintPath>..\.packages\Promatis.MES.DCA.Domain.2.0.328\lib\net461\Promatis.MES.DCA.Domain.dll</HintPath>
+    </Reference>
+    <Reference Include="Promatis.MES.Domain, Version=2.2.200.0, Culture=neutral, processorArchitecture=MSIL">
+      <HintPath>..\.packages\Promatis.MES.Domain.2.2.200\lib\net461\Promatis.MES.Domain.dll</HintPath>
+    </Reference>
+    <Reference Include="Promatis.Domain, Version=2.3.81.0, Culture=neutral, processorArchitecture=MSIL">
+      <HintPath>..\.packages\Promatis.Domain.2.3.81\lib\net461\Promatis.Domain.dll</HintPath>
+    </Reference>
+    <Reference Include="Promatis.Core, Version=2.5.15.0, Culture=neutral, processorArchitecture=MSIL">
+      <HintPath>..\.packages\Promatis.Core.2.5.15\lib\net461\Promatis.Core.dll</HintPath>
+    </Reference>
+    <Reference Include="System" />
+    <Reference Include="System.Core" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\SolutionInfo.cs">
+      <Link>Properties\SolutionInfo.cs</Link>
+    </Compile>
+    <Compile Include="Mapping\PropertyTraceableItemMapping.cs" />
+    <Compile Include="Mapping\TechnologicalParameterMapping.cs" />
+    <Compile Include="Mapping\TraceableItemMapping.cs" />
+    <Compile Include="Properties\AssemblyInfo.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Domain\Promatis.Demo.MES.TS.DCA.Domain.csproj">
+      <Project>{54E98AD7-6F54-487E-ACDD-FCF36AD8648F}</Project>
+      <Name>Promatis.Demo.MES.TS.DCA.Domain</Name>
+    </ProjectReference>
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="packages.config" />
+  </ItemGroup>
+  <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
+</Project>

@@ -1,0 +1,33 @@
+namespace Promatis.Demo.MES.TS.TS.OpcUa
+{
+    /// <summary>
+    /// Дочерний узел адресного пространства сервера OPC UA
+    /// </summary>
+    public class OpcUaNode
+    {
+        /// <summary>
+        /// NodeId с URI пространства имён: <c>nsu=…;s=…</c> — не зависит от порядка пространств на сервере
+        /// </summary>
+        public string NodeId { get; set; }
+
+        /// <summary>
+        /// Имя узла без индекса пространства имён — уровень мнемокода
+        /// </summary>
+        public string BrowseName { get; set; }
+
+        /// <summary>
+        /// Отображаемое имя
+        /// </summary>
+        public string DisplayName { get; set; }
+
+        /// <summary>
+        /// Переменная — её можно выбрать сигналом; иначе объект или папка
+        /// </summary>
+        public bool IsVariable { get; set; }
+
+        /// <summary>
+        /// Тип значения переменной: <c>Double</c>, <c>Boolean</c>, …; у объекта пусто
+        /// </summary>
+        public string DataType { get; set; }
+    }
+}

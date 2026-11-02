@@ -1,0 +1,125 @@
+# Контейнеры стенда: базы TS и DCA, симулятор OPC UA, Telegraf, RabbitMQ, Grafana.
+#   docker compose -f deploy/compose.yaml up -d --build
+# Модули DCA и TS работают на хосте и ходят через опубликованные порты: база TS — 5434, база DCA — 5433.
+name: ts-stand
+
+services:
+  ts-db:
+    image: timescale/timescaledb:2.30.2-pg17
+    container_name: ts-stand-ts-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      TS_PASSWORD: ${TS_PASSWORD:-ts}
+      TS_COLLECTOR_PASSWORD: ${TS_COLLECTOR_PASSWORD:-ts_collector}
+      TS_VIEWER_PASSWORD: ${TS_VIEWER_PASSWORD:-ts_viewer}
+    volumes:
+      - ts-db:/var/lib/postgresql/data
+      # Init выполняется только на пустом томе
+      - ./ts-db/init:/docker-entrypoint-initdb.d:ro
+    ports:
+      - "5434:5432"
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "ts"]
+      interval: 5s
+      retries: 20
+
+  dca-db:
+    image: postgres:17.11
+    container_name: ts-stand-dca-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      DCA_PASSWORD: ${DCA_PASSWORD:-dca}
+    volumes:
+      - dca-db:/var/lib/postgresql/data
+      # Init выполняется только на пустом томе
+      - ./dca-db/init:/docker-entrypoint-initdb.d:ro
+    # 5432 оставлен другим стендам на этой машине
+    ports:
+      - "5433:5432"
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "dca"]
+      interval: 5s
+      retries: 20
+
+  simulator:
+    build: ../src/Demo.MES.TS.Simulator
+    image: ts-stand-simulator
+    container_name: ts-stand-simulator
+    restart: unless-stopped
+    environment:
+      # Имя хоста в адресе endpoint — так сервер видят Telegraf и другие контейнеры
+      SIM_HOST: simulator
+      SIM_PORT: 4841
+      SIM_SEED: 42
+      SIM_EVENT_RATE: 1
+    ports:
+      - "4841:4841"
+
+  telegraf:
+    image: telegraf:1.40.2
+    container_name: ts-stand-telegraf
+    restart: unless-stopped
+    environment:
+      TS_COLLECTOR_PASSWORD: ${TS_COLLECTOR_PASSWORD:-ts_collector}
+    # Папка целиком: модуль TS подменяет conf.d/inputs.generated.conf атомарно.
+    # --watch-config poll — события файловой системы из Windows в контейнер не приходят.
+    volumes:
+      - ./telegraf:/etc/telegraf:ro
+    command:
+      - telegraf
+      - --config=/etc/telegraf/telegraf.conf
+      - --config-directory=/etc/telegraf/conf.d
+      - --watch-config=poll
+    depends_on:
+      ts-db:
+        condition: service_healthy
+
+  # Шина модулей DCA и TS: /rabbitHost:amqp://ts:ts@localhost:5672/
+  rabbitmq:
+    image: rabbitmq:4.1.4-management
+    container_name: ts-stand-rabbitmq
+    restart: unless-stopped
+    hostname: rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-ts}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-ts}
+    volumes:
+      - rabbitmq:/var/lib/rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+
+  grafana:
+    image: grafana/grafana-oss:13.0.2
+    container_name: ts-stand-grafana
+    restart: unless-stopped
+    environment:
+      TS_VIEWER_PASSWORD: ${TS_VIEWER_PASSWORD:-ts_viewer}
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/signals.json
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_NEWS_NEWS_FEED_ENABLED: "false"
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+    # 3000 оставлен другим стендам на этой машине
+    ports:
+      - "3001:3000"
+    depends_on:
+      ts-db:
+        condition: service_healthy
+
+volumes:
+  # Имя тома без префикса проекта: данные базы переживают пересоздание контейнеров.
+  # STAND_DATA — суффикс набора данных (switch-data.ps1 пишет его в deploy/.env)
+  ts-db:
+    name: ts-stand-ts-db${STAND_DATA:-}
+  dca-db:
+    name: ts-stand-dca-db${STAND_DATA:-}
+  # Очереди событий durable: события, отправленные без запущенного модуля, ждут его здесь
+  rabbitmq:
+    name: ts-stand-rabbitmq

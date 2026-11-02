@@ -1,0 +1,5 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Demo.MES.TS.Simulator/Demo.MES.TS.Simulator.csproj" />
+  </Folder>
+</Solution>
