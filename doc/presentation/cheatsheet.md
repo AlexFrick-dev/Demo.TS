@@ -18,7 +18,11 @@
    .\start.ps1
    ```
 
-4. Накатить миграции: `DataInit.exe` модуля TS, затем DCA. <!-- TODO: пути к DataInit.exe -->
+4. Накатить миграции TS, затем DCA (каждый DataInit в конце ждёт клавишу):
+
+   ```powershell
+   .\datainit.ps1
+   ```
 5. Запустить `Launcher.exe` модулей TS и DCA. <!-- TODO: путь к Launcher.exe -->
 6. Открыть вкладки браузера:
    - UI TS — http://localhost:61778/Demo/TS/ui/
