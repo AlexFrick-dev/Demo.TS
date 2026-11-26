@@ -10,9 +10,6 @@ erDiagram
 
     opcserver {
         uuid id PK
-        bigint code
-        varchar name
-        varchar mnemocode
         varchar endpoint "адрес сервера OPC UA"
     }
     signal {
@@ -26,11 +23,6 @@ erDiagram
     }
     measurement {
         uuid id PK "UId измерения DCA"
-        varchar unitcode "подразделение"
-        varchar operationcode "операция"
-        varchar parametercode "техпараметр"
-        varchar unitmeasure
-        int calculationmethod
         uuid signal_id FK "задаётся в UI TS"
     }
     signalvalue {
@@ -41,7 +33,7 @@ erDiagram
     }
 ```
 
-Сплошная линия — внешний ключ, пунктир — логическая связь без FK. У справочников есть общие поля ATISSA (`shortname`, `datefrom`/`dateto`, `externalid`, `isimmutable`) и наименования к кодам измерения — на схеме опущены. Служебные таблицы платформы (`generator`, `objecttype`, `propertyset*`) — тоже.
+Сплошная линия — внешний ключ, пунктир — логическая связь без FK. У справочников есть общие поля ATISSA (`shortname`, `datefrom`/`dateto`, `externalid`, `isimmutable`), поля измерения DCA и наименования сервера — на схеме опущены. Служебные таблицы платформы (`generator`, `objecttype`, `propertyset*`) — тоже.
 
 ## Таблица `signalvalue`
 
