@@ -16,7 +16,13 @@ export function SignalPage() {
   // Выбранный узел дерева — префикс мнемокода; null — все сигналы; undefined — ничего не выбрано.
   const [node, setNode] = useState<string | null | undefined>(undefined);
 
-  const filter = useCallback((x: Signal) => !node || x.MnemoCode.startsWith(node + LEVEL_SEPARATOR), [node]);
+  // Выбранный сервер OPC UA (ПЛК); null — все серверы.
+  const [server, setServer] = useState<string | null>(null);
+
+  const filter = useCallback(
+    (x: Signal) => (!server || x.OpcServerUId === server) && (!node || x.MnemoCode.startsWith(node + LEVEL_SEPARATOR)),
+    [node, server],
+  );
 
   // Без адреса Grafana в настройках модуля ссылок нет
   const [grafana, setGrafana] = useState<GrafanaSettings | null>(null);
@@ -88,7 +94,13 @@ export function SignalPage() {
           )
         }
         aside={(items) => (
-          <SignalTree items={items} selected={node} onSelect={setNode} grafana={grafana} levels={levels} onRename={setRenaming} />
+          <SignalTree
+            items={server ? items.filter((x) => x.OpcServerUId === server) : items}
+            servers={serversOf(items)}
+            server={server}
+            onServer={setServer}
+            selected={node} onSelect={setNode} grafana={grafana} levels={levels} onRename={setRenaming}
+          />
         )}
         searchBy={(x) => [x.Code, x.MnemoCode, x.Name, x.Address, x.OpcServerName]}
         nameOf={(x) => x.MnemoCode}
@@ -236,8 +248,19 @@ function buildTree(items: Signal[]): TreeNode[] {
   return root.children;
 }
 
+/** Серверы OPC UA, на которых есть сигналы, по имени. */
+function serversOf(items: Signal[]) {
+  const map = new Map<string, string>();
+  for (const x of items) map.set(x.OpcServerUId, x.OpcServerName ?? x.OpcServerUId);
+  return [...map].map(([uid, name]) => ({ uid, name })).sort((a, b) => a.name.localeCompare(b.name));
+}
+
 interface SignalTreeProps {
   items: Signal[];
+  servers: { uid: string; name: string }[];
+  /** Фильтр по серверу; null — все. */
+  server: string | null;
+  onServer: (uid: string | null) => void;
   selected: string | null | undefined;
   onSelect: (path: string | null) => void;
   grafana: GrafanaSettings | null;
@@ -246,7 +269,7 @@ interface SignalTreeProps {
   onRename: (path: string) => void;
 }
 
-function SignalTree({ items, selected, onSelect, grafana, levels, onRename }: SignalTreeProps) {
+function SignalTree({ items, servers, server, onServer, selected, onSelect, grafana, levels, onRename }: SignalTreeProps) {
   const tree = useMemo(() => buildTree(items), [items]);
   // Раскрытые узлы; по умолчанию дерево свёрнуто.
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
@@ -304,6 +327,18 @@ function SignalTree({ items, selected, onSelect, grafana, levels, onRename }: Si
 
   return (
     <div className="card tree">
+      {servers.length > 0 && (
+        <div className="tree-filter">
+          <select className="input select" value={server ?? ''} onChange={(e) => onServer(e.target.value || null)}>
+            <option value="">Все ПЛК</option>
+            {servers.map((s) => (
+              <option key={s.uid} value={s.uid}>
+                {s.name}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
       <div
         className={`tree-node${selected === null ? ' active' : ''}`}
         style={{ paddingLeft: 8 }}
