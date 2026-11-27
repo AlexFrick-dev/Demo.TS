@@ -24,7 +24,6 @@ import { LEVEL_SEPARATOR, signalApi, type Signal } from "../api/signal";
 import { matches, pluralRecords, Skeleton } from "../ui/common";
 import {
   IconActivity,
-  IconChart,
   IconCheck,
   IconChevron,
   IconFolder,
@@ -32,6 +31,7 @@ import {
   IconSigma,
   IconX,
 } from "../ui/icons";
+import { GrafanaLink } from "../ui/grafana";
 import { PageHeader } from "../ui/Layout";
 import { useToast } from "../ui/toast";
 
@@ -745,16 +745,10 @@ function GroupTree({ items, selection, onSelect, grafana }: GroupTreeProps) {
     if (!grafana) return null;
     const filter: MeasurementFilter = key === null ? {} : { [mode]: key };
     return (
-      <a
-        className="icon-btn"
-        href={measurementsDashboardUrl(grafana, filter)}
-        target="_blank"
-        rel="noreferrer"
-        title="Открыть сигналы группы в Grafana"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <IconChart />
-      </a>
+      <GrafanaLink
+        url={measurementsDashboardUrl(grafana, filter)}
+        title={key === null ? "Все измерения" : `Измерения: ${key}`}
+      />
     );
   }
 

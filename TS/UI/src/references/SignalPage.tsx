@@ -6,7 +6,8 @@ import { opcServerApi, type OpcServer } from '../api/opcServer';
 import { LEVEL_SEPARATOR, periodLabel, signalApi, type Signal } from '../api/signal';
 import { SignalFields } from './SignalForm';
 import { SignalAddressMode } from './SignalAddressMode';
-import { IconActivity, IconChart, IconChevron, IconFolder, IconPencil } from '../ui/icons';
+import { IconActivity, IconChevron, IconFolder, IconPencil } from '../ui/icons';
+import { GrafanaLink as ChartLink } from '../ui/grafana';
 import { Field, Modal } from '../ui/Modal';
 import { inputClass, ReferencePage } from '../ui/ReferencePage';
 import { useToast } from '../ui/toast';
@@ -190,16 +191,10 @@ function SignalDescription({ signal: x }: { signal: Signal }) {
 function GrafanaLink({ grafana, node, codes = [] }: { grafana: GrafanaSettings; node: string | null; codes?: number[] }) {
   if (!node) return null;
   return (
-    <a
-      className="icon-btn"
-      href={signalsDashboardUrl(grafana, node, codes)}
-      target="_blank"
-      rel="noreferrer"
-      title={codes.length ? 'Открыть сигнал в Grafana' : `Открыть узел ${node} в Grafana`}
-      onClick={(e) => e.stopPropagation()}
-    >
-      <IconChart />
-    </a>
+    <ChartLink
+      url={signalsDashboardUrl(grafana, node, codes)}
+      title={codes.length ? `Сигнал ${codes.join(', ')}: узел ${node}` : `Узел ${node}`}
+    />
   );
 }
 
