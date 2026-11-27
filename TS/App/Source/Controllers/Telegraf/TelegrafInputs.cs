@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Configuration;
 using System.IO;
@@ -111,6 +111,8 @@ namespace Promatis.Demo.MES.TS.TS.Controllers
             text.AppendLine()
                 .AppendLine($"# {server.Name}, {period} мс, часть {part}")
                 .AppendLine("[[inputs.opcua_listener]]")
+                // Недоступный сервер не роняет агент: вход переподключается, остальные собирают
+                .AppendLine("  startup_error_behavior = \"retry\"")
                 .AppendLine($"  endpoint = {Quote(server.Endpoint)}")
                 .AppendLine($"  subscription_interval = \"{publishing}ms\"")
                 .AppendLine("  security_policy = \"None\"")
