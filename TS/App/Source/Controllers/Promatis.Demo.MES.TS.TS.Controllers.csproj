@@ -116,6 +116,11 @@
     <Compile Include="SignalSet\SignalSetDashboardsRefreshAttribute.cs" />
     <Compile Include="SignalSet\SignalSetDTO.cs" />
     <Compile Include="SignalSet\SignalSets.cs" />
+    <Compile Include="SignalTemplate\SignalTemplateController.cs" />
+    <Compile Include="SignalTemplate\SignalTemplateDTO.cs" />
+    <Compile Include="SignalTemplate\SignalTemplateScan.cs" />
+    <Compile Include="SignalTemplate\SignalTemplateScheduler.cs" />
+    <Compile Include="SignalTemplate\TemplatePattern.cs" />
     <Compile Include="Telegraf\OpcNodeAddress.cs" />
     <Compile Include="Telegraf\TelegrafController.cs" />
     <Compile Include="Telegraf\TelegrafInputs.cs" />

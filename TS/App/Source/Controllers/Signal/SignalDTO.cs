@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Runtime.Serialization;
 using Promatis.Controllers.Interface;
 
@@ -52,5 +52,17 @@ namespace Promatis.Demo.MES.TS.TS.Controllers
         /// </summary>
         [DataMember]
         public int Period { get; set; }
+
+        /// <summary>
+        /// Шаблон, которым сигнал заведён; пусто — вручную. С клиента не принимается
+        /// </summary>
+        [DataMember]
+        public Guid? TemplateUId { get; set; }
+
+        /// <summary>
+        /// Название шаблона — для отображения
+        /// </summary>
+        [DataMember]
+        public string TemplateName { get; set; }
     }
 }

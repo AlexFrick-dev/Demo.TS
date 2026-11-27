@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Threading.Tasks;
 using System.Web.Http;
@@ -40,11 +40,17 @@ namespace Promatis.Demo.MES.TS.TS.Configuration
             base.BeforeRun(mode, container, logger);
 
             IntegrationBus.StartListen();
+
+            TimeSpan? scan = Controllers.SignalTemplateScheduler.Start(logger);
+            logger.Info(scan == null
+                ? "Обход шаблонов сигналов по таймеру выключен (SignalTemplates.ScanMinutes = 0)."
+                : $"Обход шаблонов сигналов: каждые {scan.Value.TotalMinutes:0.#} мин");
         }
 
         /// <inheritdoc />
         protected override void BeforeStop(ILogger logger)
         {
+            Controllers.SignalTemplateScheduler.Stop();
             IntegrationBus.StopListen();
             base.BeforeStop(logger);
         }

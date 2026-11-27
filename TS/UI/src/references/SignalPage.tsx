@@ -204,6 +204,11 @@ function SignalDescription({ signal: x }: { signal: Signal }) {
             <span className="nowrap">{x.OpcServerName}</span>
             <span className="mono nowrap">{x.Address}</span>
             <span className="muted nowrap">{periodLabel(x.Period)}</span>
+            {x.TemplateName && (
+              <span className="linked-badge nowrap" title="Заведён шаблоном">
+                {x.TemplateName}
+              </span>
+            )}
           </span>
         </span>
       </span>

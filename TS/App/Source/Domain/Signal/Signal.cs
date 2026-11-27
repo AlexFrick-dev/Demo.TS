@@ -31,5 +31,11 @@ namespace Promatis.Demo.MES.TS.TS.Domain
         /// Период сэмплирования подписки, мс
         /// </summary>
         public virtual int Period { get; set; }
+
+        /// <summary>
+        /// Шаблон, которым сигнал заведён; <c>null</c> — заведён вручную
+        /// </summary>
+        /// <remarks>Ручная правка сигнала или узел, переставший подходить под шаблон, отвязывают сигнал</remarks>
+        public virtual SignalTemplate Template { get; set; }
     }
 }

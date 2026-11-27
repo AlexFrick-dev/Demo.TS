@@ -58,6 +58,7 @@
     <Compile Include="Mapping\OpcServerMapping.cs" />
     <Compile Include="Mapping\SignalMapping.cs" />
     <Compile Include="Mapping\SignalSetMapping.cs" />
+    <Compile Include="Mapping\SignalTemplateMapping.cs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Integration.Interface\Promatis.Demo.MES.TS.TS.Integration.Interface.csproj">

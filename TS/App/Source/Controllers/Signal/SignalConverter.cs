@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Linq;
 using System.Linq.Expressions;
 using Promatis.Controllers;
@@ -24,6 +24,8 @@ namespace Promatis.Demo.MES.TS.TS.Controllers
             OpcServerName = entity.OpcServer.Name,
             Address = entity.Address,
             Period = entity.Period,
+            TemplateUId = entity.Template == null ? (Guid?)null : entity.Template.UId,
+            TemplateName = entity.Template == null ? null : entity.Template.Name,
         };
 
         /// <inheritdoc />
@@ -41,6 +43,12 @@ namespace Promatis.Demo.MES.TS.TS.Controllers
         protected override Signal UpdateEntity(SignalDTO dto)
         {
             Signal entity = Resolve<IRepository<Signal>>().GetByUId(dto.UId);
+
+            // Ручная правка сигнала шаблона отвязывает его: иначе следующий обход вернёт значения шаблона
+            if (entity.Template != null && (entity.MnemoCode != dto.MnemoCode.Trim() || entity.Name != NameOf(dto)
+                || entity.OpcServer.UId != dto.OpcServerUId || entity.Address != dto.Address.Trim() || entity.Period != dto.Period))
+                entity.Template = null;
+
             entity.MnemoCode = dto.MnemoCode.Trim();
             entity.SetName(NameOf(dto));
             entity.OpcServer = GetServer(dto);

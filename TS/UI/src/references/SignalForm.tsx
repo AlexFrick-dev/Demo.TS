@@ -17,6 +17,12 @@ interface SignalFieldsProps {
 export function SignalFields({ form, setField, errors, servers }: SignalFieldsProps) {
   return (
     <>
+      {form.TemplateName && (
+        <div className="notice">
+          Сигнал заведён шаблоном «{form.TemplateName}». Изменение отвяжет его: сигнал станет ручным, и шаблон перестанет его
+          обновлять.
+        </div>
+      )}
       <Field
         label="Мнемокод"
         required

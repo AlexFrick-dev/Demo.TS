@@ -8,11 +8,13 @@ interface ModalProps {
   onSubmit: () => void;
   submitText: string;
   busy?: boolean;
+  /** Дополнительный класс окна — например, шире обычного. */
+  className?: string;
   children: ReactNode;
 }
 
 /** Попап с формой по центру экрана: Esc и клик по фону закрывают. */
-export function Modal({ title, subtitle, onClose, onSubmit, submitText, busy, children }: ModalProps) {
+export function Modal({ title, subtitle, onClose, onSubmit, submitText, busy, className, children }: ModalProps) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', onKey);
@@ -26,7 +28,7 @@ export function Modal({ title, subtitle, onClose, onSubmit, submitText, busy, ch
 
   return (
     <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <form className="modal" onSubmit={submit} role="dialog" aria-modal aria-label={title}>
+      <form className={className ? `modal ${className}` : 'modal'} onSubmit={submit} role="dialog" aria-modal aria-label={title}>
         <header className="modal-header">
           <div>
             <h2>{title}</h2>

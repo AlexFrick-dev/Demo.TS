@@ -1,4 +1,4 @@
-namespace Promatis.Demo.MES.TS.TS.OpcUa
+﻿namespace Promatis.Demo.MES.TS.TS.OpcUa
 {
     /// <summary>
     /// Дочерний узел адресного пространства сервера OPC UA
@@ -29,5 +29,10 @@ namespace Promatis.Demo.MES.TS.TS.OpcUa
         /// Тип значения переменной: <c>Double</c>, <c>Boolean</c>, …; у объекта пусто
         /// </summary>
         public string DataType { get; set; }
+
+        /// <summary>
+        /// Наименьший период, с которым сервер обновляет переменную, мс; не сообщён или у объекта — <c>null</c>
+        /// </summary>
+        public double? MinimumSamplingInterval { get; set; }
     }
 }

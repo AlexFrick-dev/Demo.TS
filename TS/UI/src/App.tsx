@@ -3,6 +3,7 @@ import { MeasurementPage } from "./references/MeasurementPage";
 import { OpcServerPage } from "./references/OpcServerPage";
 import { SignalPage } from "./references/SignalPage";
 import { SignalSetPage } from "./references/SignalSetPage";
+import { SignalTemplatePage } from "./references/SignalTemplatePage";
 import { ConfirmProvider } from "./ui/confirm";
 import { GrafanaWindowProvider } from "./ui/grafana";
 import { Layout } from "./ui/Layout";
@@ -26,6 +27,7 @@ export function App() {
                 <Route path="references">
                   <Route path="opc-servers" element={<OpcServerPage />} />
                   <Route path="signals" element={<SignalPage />} />
+                  <Route path="templates" element={<SignalTemplatePage />} />
                   <Route path="measurements" element={<MeasurementPage />} />
                 </Route>
                 <Route path="sets" element={<SignalSetPage />} />

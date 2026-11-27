@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -121,47 +121,105 @@ namespace Promatis.Demo.MES.TS.TS.OpcUa
             => RunAsync(endpointUrl, (session, description) =>
             {
                 NodeId parent = string.IsNullOrWhiteSpace(nodeId) ? ObjectIds.ObjectsFolder : ToNodeId(session, nodeId);
-
-                session.Browse(
-                    null, null, parent, 0, BrowseDirection.Forward, ReferenceTypeIds.HierarchicalReferences, true,
-                    (uint)(NodeClass.Object | NodeClass.Variable), out byte[] continuationPoint, out ReferenceDescriptionCollection references);
-                while (continuationPoint != null && continuationPoint.Length > 0)
-                {
-                    session.BrowseNext(null, false, continuationPoint, out continuationPoint, out ReferenceDescriptionCollection next);
-                    references.AddRange(next);
-                }
-
-                var children = references
-                    .Where(x => x.NodeId.ServerIndex == 0)
-                    .Select(x => new { Reference = x, Id = ExpandedNodeId.ToNodeId(x.NodeId, session.NamespaceUris) })
-                    .Where(x => x.Id != null && x.Id.NamespaceIndex != 0)
+                return (IReadOnlyList<OpcUaNode>)BrowseChildren(session, parent)
+                    .Select(x => x.Node)
+                    .OrderBy(x => x.IsVariable)
+                    .ThenBy(x => x.BrowseName, StringComparer.OrdinalIgnoreCase)
                     .ToList();
+            });
 
-                // Типы переменных — одним чтением
-                var variables = children.Where(x => x.Reference.NodeClass == NodeClass.Variable).ToList();
-                var dataTypes = new Dictionary<NodeId, string>();
-                if (variables.Count > 0)
+        /// <summary>
+        /// Подключается к серверу и спускается от Objects по уровням: на каждом уровне — дети, которые принял фильтр уровня
+        /// </summary>
+        /// <param name="endpointUrl">Адрес сервера: <c>opc.tcp://host:port</c></param>
+        /// <param name="levels">
+        /// Фильтры уровней сверху вниз; узлы последнего уровня — результат. В ветку, отвергнутую фильтром, обход не заходит
+        /// </param>
+        /// <remarks>Одна сессия на весь обход: шаблон на 10 000 тегов — сотни Browse, а не сотни подключений</remarks>
+        /// <exception cref="ServiceResultException">Сервер недоступен</exception>
+        /// <exception cref="TimeoutException">Сервер не ответил за таймаут</exception>
+        public Task<IReadOnlyList<OpcUaFoundNode>> FindAsync(string endpointUrl, IReadOnlyList<Func<OpcUaNode, bool>> levels)
+            => RunAsync(endpointUrl, (session, description) =>
+            {
+                var found = new List<OpcUaFoundNode>();
+                if (levels.Count == 0)
+                    return (IReadOnlyList<OpcUaFoundNode>)found;
+
+                var current = new List<Branch> { new Branch { Id = ObjectIds.ObjectsFolder, Path = new string[0] } };
+                for (int level = 0; level < levels.Count && current.Count > 0; level++)
                 {
-                    var nodesToRead = new ReadValueIdCollection(
-                        variables.Select(x => new ReadValueId { NodeId = x.Id, AttributeId = Attributes.DataType }));
-                    session.Read(null, 0, TimestampsToReturn.Neither, nodesToRead, out DataValueCollection results, out _);
-                    for (int i = 0; i < variables.Count; i++)
-                        dataTypes[variables[i].Id] = DataTypeName(results[i]);
+                    bool last = level == levels.Count - 1;
+                    var next = new List<Branch>();
+                    foreach (var parent in current)
+                    {
+                        foreach (var child in BrowseChildren(session, parent.Id).Where(x => levels[level](x.Node)))
+                        {
+                            string[] path = parent.Path.Concat(new[] { child.Node.BrowseName }).ToArray();
+                            if (last)
+                                found.Add(new OpcUaFoundNode { Node = child.Node, Path = path, IndexedNodeId = child.Id.ToString() });
+                            else
+                                next.Add(new Branch { Id = child.Id, Path = path });
+                        }
+                    }
+
+                    current = next;
                 }
 
-                return (IReadOnlyList<OpcUaNode>)children
-                    .Select(x => new OpcUaNode
+                return (IReadOnlyList<OpcUaFoundNode>)found;
+            });
+
+        // Дети узла: иерархические ссылки вперёд, объекты и переменные; у переменных — тип и период узла одним чтением
+        private static List<Branch> BrowseChildren(Session session, NodeId parent)
+        {
+            session.Browse(
+                null, null, parent, 0, BrowseDirection.Forward, ReferenceTypeIds.HierarchicalReferences, true,
+                (uint)(NodeClass.Object | NodeClass.Variable), out byte[] continuationPoint, out ReferenceDescriptionCollection references);
+            while (continuationPoint != null && continuationPoint.Length > 0)
+            {
+                session.BrowseNext(null, false, continuationPoint, out continuationPoint, out ReferenceDescriptionCollection next);
+                references.AddRange(next);
+            }
+
+            var children = references
+                .Where(x => x.NodeId.ServerIndex == 0)
+                .Select(x => new { Reference = x, Id = ExpandedNodeId.ToNodeId(x.NodeId, session.NamespaceUris) })
+                .Where(x => x.Id != null && x.Id.NamespaceIndex != 0)
+                .ToList();
+
+            var variables = children.Where(x => x.Reference.NodeClass == NodeClass.Variable).ToList();
+            var dataTypes = new Dictionary<NodeId, string>();
+            var intervals = new Dictionary<NodeId, double?>();
+            if (variables.Count > 0)
+            {
+                var nodesToRead = new ReadValueIdCollection(variables.SelectMany(x => new[]
+                {
+                    new ReadValueId { NodeId = x.Id, AttributeId = Attributes.DataType },
+                    new ReadValueId { NodeId = x.Id, AttributeId = Attributes.MinimumSamplingInterval },
+                }));
+                session.Read(null, 0, TimestampsToReturn.Neither, nodesToRead, out DataValueCollection results, out _);
+                for (int i = 0; i < variables.Count; i++)
+                {
+                    dataTypes[variables[i].Id] = DataTypeName(results[2 * i]);
+                    intervals[variables[i].Id] = results[2 * i + 1].Value is double interval ? interval : (double?)null;
+                }
+            }
+
+            return children
+                .Select(x => new Branch
+                {
+                    Id = x.Id,
+                    Node = new OpcUaNode
                     {
                         NodeId = NodeId.ToExpandedNodeId(x.Id, session.NamespaceUris).ToString(),
                         BrowseName = x.Reference.BrowseName.Name,
                         DisplayName = x.Reference.DisplayName.Text,
                         IsVariable = x.Reference.NodeClass == NodeClass.Variable,
                         DataType = dataTypes.TryGetValue(x.Id, out string type) ? type : null,
-                    })
-                    .OrderBy(x => x.IsVariable)
-                    .ThenBy(x => x.BrowseName, StringComparer.OrdinalIgnoreCase)
-                    .ToList();
-            });
+                        MinimumSamplingInterval = intervals.TryGetValue(x.Id, out double? interval) ? interval : null,
+                    },
+                })
+                .ToList();
+        }
 
         // NodeId из ns=… или nsu=…; неизвестное серверу пространство имён — ошибка
         private static NodeId ToNodeId(Session session, string nodeId)
@@ -213,6 +271,14 @@ namespace Promatis.Demo.MES.TS.TS.OpcUa
                     session.Close();
                 }
             }
+        }
+
+        // Узел обхода: NodeId сервера, путь BrowseName и, для детей, сам узел
+        private sealed class Branch
+        {
+            public NodeId Id;
+            public string[] Path;
+            public OpcUaNode Node;
         }
 
         private string ResolveHost(string endpointUrl)

@@ -1881,3 +1881,129 @@ h3 {
   border-radius: 50%;
   animation: plant-spin 0.8s linear infinite;
 }
+
+/* Шаблоны сигналов */
+.modal.modal-wide {
+  width: min(960px, 100%);
+}
+
+.template-order {
+  margin-top: 16px;
+}
+
+.template-order .card-toolbar .select {
+  width: auto;
+  min-width: 200px;
+}
+
+.template-order .card-toolbar .header-actions {
+  margin-left: auto;
+}
+
+.template-order-list {
+  margin: 0;
+  padding: 8px 16px 16px;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+}
+
+.template-order-list li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.template-order-moves {
+  margin-left: auto;
+  display: flex;
+  gap: 4px;
+}
+
+.template-servers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+}
+
+.template-server {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.template-preview-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.template-preview-bar .select {
+  width: auto;
+  min-width: 180px;
+}
+
+.scan {
+  display: grid;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.scan-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.scan-count {
+  padding: 3px 10px;
+  border: 1px solid var(--border);
+  border-radius: 99px;
+  background: var(--surface);
+  color: var(--text-2);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.scan-count.active {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.scan-table {
+  max-height: 420px;
+  overflow-y: auto;
+}
+
+.scan-status {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 99px;
+  font-size: 12px;
+  white-space: nowrap;
+  background: var(--surface-2);
+  color: var(--text-2);
+}
+
+.scan-status.scan-add {
+  background: color-mix(in srgb, #22a06b 16%, transparent);
+  color: #1f8a5c;
+}
+
+.scan-status.scan-change {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.scan-status.scan-warn {
+  background: color-mix(in srgb, #e5a000 18%, transparent);
+  color: #a86f00;
+}
+
+.scan-levels summary {
+  cursor: pointer;
+  color: var(--text-2);
+}

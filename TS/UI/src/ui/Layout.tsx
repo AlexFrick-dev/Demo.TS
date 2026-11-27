@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
-import { IconActivity, IconLayers, IconMoon, IconPanel, IconServer, IconSigma, IconSun } from './icons';
+import { IconActivity, IconFolder, IconLayers, IconMoon, IconPanel, IconServer, IconSigma, IconSun } from './icons';
 import { useTheme } from './theme';
 
 interface NavItem {
@@ -14,6 +14,7 @@ interface NavItem {
 const references: NavItem[] = [
   { to: '/references/opc-servers', label: 'Серверы OPC UA', icon: <IconServer /> },
   { to: '/references/signals', label: 'Сигналы', icon: <IconActivity /> },
+  { to: '/references/templates', label: 'Шаблоны сигналов', icon: <IconFolder /> },
   { to: '/references/measurements', label: 'Измерения', icon: <IconSigma /> },
 ];
 

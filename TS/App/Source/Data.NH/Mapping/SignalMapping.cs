@@ -20,6 +20,7 @@ namespace Promatis.Demo.MES.TS.TS.Data.NH
             });
             Property(x => x.Address, m => m.NotNullable(true));
             Property(x => x.Period, m => m.NotNullable(true));
+            ManyToOne(x => x.Template, m => m.Setup(nameof(Signal), nameof(Signal.Template)));
         }
     }
 }

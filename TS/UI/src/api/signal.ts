@@ -13,6 +13,9 @@ export interface Signal {
   Address: string;
   /** Период сэмплирования подписки, мс. */
   Period: number;
+  /** Шаблон, которым сигнал заведён; null — вручную. */
+  TemplateUId?: string | null;
+  TemplateName?: string | null;
 }
 
 /** Результат разового чтения узла (OpcTagCheckDTO). */
