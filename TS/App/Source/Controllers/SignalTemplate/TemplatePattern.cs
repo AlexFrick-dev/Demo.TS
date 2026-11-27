@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -16,6 +16,8 @@ namespace Promatis.Demo.MES.TS.TS.Controllers
     /// Сравнение с BrowseName — без учёта регистра. Маски мнемокода и описания — текст со вставками <c>{имя}</c>.
     /// Описание размечено по уровням мнемокода через <c>/</c> (<c>//</c> — сам знак): сегменты до последнего — описания уровней,
     /// последний — описание сигнала; пустой сегмент — уровень не описывается.
+    /// В описании сигнала — вставки узла <c>{@description}</c>, <c>{@display}</c>; вставка может быть цепочкой
+    /// <c>{@description|@display}</c> — первое непустое.
     /// </remarks>
     public sealed class TemplatePattern
     {
@@ -27,6 +29,18 @@ namespace Promatis.Demo.MES.TS.TS.Controllers
         private static readonly Regex CaptureName = new Regex(@"^[A-Za-z_][A-Za-z0-9_]*$");
         private static readonly Regex Insert = new Regex(@"\{([^{}]*)\}");
         private static readonly Regex MnemoInvalid = new Regex(@"[^A-Za-z0-9_.]");
+
+        /// <summary>
+        /// Вставка <c>Description</c> узла
+        /// </summary>
+        public const string NodeDescription = "@description";
+
+        /// <summary>
+        /// Вставка <c>DisplayName</c> узла
+        /// </summary>
+        public const string NodeDisplayName = "@display";
+
+        private static readonly string[] NodeInserts = { NodeDescription, NodeDisplayName };
 
         private readonly Regex[] _levels;
         private readonly HashSet<string> _dataTypes;
@@ -84,8 +98,13 @@ namespace Promatis.Demo.MES.TS.TS.Controllers
             string[] name = string.IsNullOrWhiteSpace(nameMask) ? null : SplitLevels(nameMask);
             if (!errors.ContainsKey("Path"))
             {
-                CheckMask(mnemo, captures, "MnemoMask", errors);
-                CheckMask(nameMask?.Trim(), captures, "NameMask", errors);
+                CheckMask(mnemo, captures, false, "MnemoMask", errors);
+                CheckMask(nameMask?.Trim(), captures, true, "NameMask", errors);
+
+                // Вставки узла — только в описании сигнала: уровни мнемокода собраны из захватов и узлам один в один не соответствуют
+                if (name != null && !errors.ContainsKey("NameMask")
+                    && name.Take(name.Length - 1).Any(x => Insert.Matches(x).Cast<Match>().Any(m => m.Groups[1].Value.Contains("@"))))
+                    errors["NameMask"] = "{@description} и {@display} — только в последнем сегменте: описании сигнала";
 
                 int depth = mnemo == null ? levels.Count : mnemo.Split('.').Length;
                 if (name != null && !errors.ContainsKey("NameMask") && name.Length != depth)
@@ -156,9 +175,17 @@ namespace Promatis.Demo.MES.TS.TS.Controllers
         /// <summary>
         /// Описание сигнала: последний сегмент маски с захватами; маски нет или сегмент пуст — мнемокод
         /// </summary>
-        public string Name(string mnemoCode, IReadOnlyDictionary<string, string> captures)
+        /// <param name="mnemoCode">Мнемокод сигнала</param>
+        /// <param name="captures">Захваты пути</param>
+        /// <param name="node">Узел сигнала — для вставок <c>{@description}</c> и <c>{@display}</c></param>
+        public string Name(string mnemoCode, IReadOnlyDictionary<string, string> captures, OpcUaNode node = null)
         {
-            string name = _nameMask == null ? "" : Fill(_nameMask[_nameMask.Length - 1], captures).Trim();
+            var values = new Dictionary<string, string>(captures.ToDictionary(x => x.Key, x => x.Value), StringComparer.Ordinal)
+            {
+                [NodeDescription] = node?.Description,
+                [NodeDisplayName] = node?.DisplayName,
+            };
+            string name = _nameMask == null ? "" : Fill(_nameMask[_nameMask.Length - 1], values).Trim();
             return name == "" ? mnemoCode : name;
         }
 
@@ -208,10 +235,13 @@ namespace Promatis.Demo.MES.TS.TS.Controllers
             return levels.ToArray();
         }
 
-        private static string Fill(string mask, IReadOnlyDictionary<string, string> captures)
-            => Insert.Replace(mask, m => captures.TryGetValue(m.Groups[1].Value.Trim(), out string value) ? value : "");
+        // Вставка — имя или цепочка имён через |: первое непустое значение
+        private static string Fill(string mask, IReadOnlyDictionary<string, string> values)
+            => Insert.Replace(mask, m => m.Groups[1].Value.Split('|')
+                .Select(x => values.TryGetValue(x.Trim(), out string value) ? value : null)
+                .FirstOrDefault(x => !string.IsNullOrWhiteSpace(x)) ?? "");
 
-        private static void CheckMask(string mask, HashSet<string> captures, string field, Dictionary<string, string> errors)
+        private static void CheckMask(string mask, HashSet<string> captures, bool nodeInserts, string field, Dictionary<string, string> errors)
         {
             if (mask == null)
                 return;
@@ -223,9 +253,13 @@ namespace Promatis.Demo.MES.TS.TS.Controllers
             }
 
             string unknown = Insert.Matches(mask).Cast<Match>()
-                .Select(x => x.Groups[1].Value.Trim())
-                .FirstOrDefault(x => !captures.Contains(x));
-            if (unknown != null)
+                .SelectMany(x => x.Groups[1].Value.Split('|').Select(y => y.Trim()))
+                .FirstOrDefault(x => !captures.Contains(x) && !(nodeInserts && NodeInserts.Contains(x)));
+            if (unknown != null && unknown.StartsWith("@"))
+                errors[field] = nodeInserts
+                    ? $"{{{unknown}}}: такой вставки узла нет; есть {{{NodeDescription}}}, {{{NodeDisplayName}}}"
+                    : $"{{{unknown}}}: вставки узла — только в описании";
+            else if (unknown != null)
                 errors[field] = captures.Count == 0
                     ? $"{{{unknown}}}: в пути нет захватов"
                     : $"{{{unknown}}}: такого захвата в пути нет; есть {string.Join(", ", captures.Select(x => "{" + x + "}"))}";

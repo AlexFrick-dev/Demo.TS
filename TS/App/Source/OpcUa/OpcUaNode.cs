@@ -34,5 +34,10 @@
         /// Наименьший период, с которым сервер обновляет переменную, мс; не сообщён или у объекта — <c>null</c>
         /// </summary>
         public double? MinimumSamplingInterval { get; set; }
+
+        /// <summary>
+        /// Описание узла (атрибут <c>Description</c>) на языке сессии; не задано — <c>null</c>
+        /// </summary>
+        public string Description { get; set; }
     }
 }

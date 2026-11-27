@@ -223,7 +223,7 @@ namespace Promatis.Demo.MES.TS.TS.Controllers
                         Path = string.Join("/", node.Path),
                         Address = node.Node.NodeId,
                         MnemoCode = mnemo,
-                        Name = spec.Pattern.Name(mnemo, captures),
+                        Name = spec.Pattern.Name(mnemo, captures, node.Node),
                         Period = spec.Settings.PeriodFor(node.Node.MinimumSamplingInterval),
                         LevelNames = spec.Pattern.LevelNames(mnemo, captures),
                     };

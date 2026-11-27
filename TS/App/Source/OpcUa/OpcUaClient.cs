@@ -24,6 +24,9 @@ namespace Promatis.Demo.MES.TS.TS.OpcUa
         private static readonly object ConfigurationLock = new object();
         private static Task<ApplicationConfiguration> _configuration;
 
+        // Описания и имена узлов — по-русски, если сервер их так задал; иначе язык сервера по умолчанию
+        private static readonly string[] PreferredLocales = { "ru-RU", "ru" };
+
         private readonly TimeSpan _timeout;
         private readonly IReadOnlyDictionary<string, string> _hostAliases;
 
@@ -189,18 +192,23 @@ namespace Promatis.Demo.MES.TS.TS.OpcUa
             var variables = children.Where(x => x.Reference.NodeClass == NodeClass.Variable).ToList();
             var dataTypes = new Dictionary<NodeId, string>();
             var intervals = new Dictionary<NodeId, double?>();
+            var descriptions = new Dictionary<NodeId, string>();
             if (variables.Count > 0)
             {
                 var nodesToRead = new ReadValueIdCollection(variables.SelectMany(x => new[]
                 {
                     new ReadValueId { NodeId = x.Id, AttributeId = Attributes.DataType },
                     new ReadValueId { NodeId = x.Id, AttributeId = Attributes.MinimumSamplingInterval },
+                    new ReadValueId { NodeId = x.Id, AttributeId = Attributes.Description },
                 }));
                 session.Read(null, 0, TimestampsToReturn.Neither, nodesToRead, out DataValueCollection results, out _);
                 for (int i = 0; i < variables.Count; i++)
                 {
-                    dataTypes[variables[i].Id] = DataTypeName(results[2 * i]);
-                    intervals[variables[i].Id] = results[2 * i + 1].Value is double interval ? interval : (double?)null;
+                    dataTypes[variables[i].Id] = DataTypeName(results[3 * i]);
+                    intervals[variables[i].Id] = results[3 * i + 1].Value is double interval ? interval : (double?)null;
+                    descriptions[variables[i].Id] = results[3 * i + 2].Value is LocalizedText text && !string.IsNullOrWhiteSpace(text.Text)
+                        ? text.Text.Trim()
+                        : null;
                 }
             }
 
@@ -216,6 +224,7 @@ namespace Promatis.Demo.MES.TS.TS.OpcUa
                         IsVariable = x.Reference.NodeClass == NodeClass.Variable,
                         DataType = dataTypes.TryGetValue(x.Id, out string type) ? type : null,
                         MinimumSamplingInterval = intervals.TryGetValue(x.Id, out double? interval) ? interval : null,
+                        Description = descriptions.TryGetValue(x.Id, out string description) ? description : null,
                     },
                 })
                 .ToList();
@@ -252,7 +261,7 @@ namespace Promatis.Demo.MES.TS.TS.OpcUa
             var endpoint = new ConfiguredEndpoint(null, description, EndpointConfiguration.Create(config));
 
             Task<Session> connect = Session.Create(
-                config, endpoint, false, ApplicationName, (uint)timeoutMs, new UserIdentity(), null);
+                config, endpoint, false, ApplicationName, (uint)timeoutMs, new UserIdentity(), PreferredLocales);
             if (await Task.WhenAny(connect, Task.Delay(_timeout)).ConfigureAwait(false) != connect)
             {
                 // Сессия, созданная после таймаута, закрывается сама

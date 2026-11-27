@@ -423,11 +423,11 @@ function TemplateForm({ initial, servers, onClose, onSaved }: TemplateFormProps)
       <Field
         label="Описание"
         error={errors.NameMask}
-        hint="По описанию на уровень мнемокода через / (// — сам знак): уровни, последнее — сигнал; пустой сегмент — уровень не описывается. Описание ложится на новые уровни и на те, что не переименованы вручную"
+        hint="По описанию на уровень мнемокода через / (// — сам знак): уровни, последнее — сигнал; пустой сегмент — уровень не описывается. В описании сигнала — {@description} и {@display} с сервера, цепочка {@description|@display} — первое непустое. Описание ложится на новые уровни и на те, что не переименованы вручную"
       >
         <input
           className={inputClass(errors.NameMask)}
-          placeholder="Печь / Линия {line} / Зона {zone} / Горелка {burner} / Факел"
+          placeholder="Печь / Линия {line} / Зона {zone} / Горелка {burner} / {@description|@display}"
           value={form.NameMask ?? ''}
           onChange={(e) => setField('NameMask', e.target.value)}
         />

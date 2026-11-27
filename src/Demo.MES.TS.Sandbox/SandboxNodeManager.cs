@@ -59,22 +59,22 @@ public sealed class SandboxNodeManager : CustomNodeManager2
             for (int z = 0; z < Zones; z++)
             {
                 zones[z] = Folder(furnace, $"Zone{z + 1}");
-                Analog(zones[z], "Temp", 1000, 1150 + z * 40, 15, "°C");
-                Analog(zones[z], "Pressure", 1000, 2.5, 0.2, "mbar");
+                Analog(zones[z], "Temp", 1000, 1150 + z * 40, 15, "°C", $"Температура зоны {z + 1}");
+                Analog(zones[z], "Pressure", 1000, 2.5, 0.2, "mbar", "Давление в зоне");
                 // Служебный — для проверки исключений шаблона
                 Variable(zones[z], "Temp_Diag", DataTypeIds.Int32, 10000, _ => 0);
                 for (int b = 0; b < MinBurners; b++)
                     AddBurner(z);
             }
 
-            Discrete(furnace, "DoorOpen", 500);
+            Discrete(furnace, "DoorOpen", 500, "Окно посада открыто");
 
             var mill = Folder(line1, "Mill");
             for (int s = 1; s <= 4; s++)
             {
                 var stand = Folder(mill, $"Stand{s:00}");
-                Analog(stand, "Speed", 100, 2 + s * 0.8, 0.05, "m/s");
-                Analog(stand, "Current", 500, 800 + s * 50, 30, "A");
+                Analog(stand, "Speed", 100, 2 + s * 0.8, 0.05, "m/s", "Скорость валков");
+                Analog(stand, "Current", 500, 800 + s * 50, 30, "A", "Ток главного двигателя");
                 Analog(stand, "Force", 500, 12 + s, 0.5, "MN");
                 Discrete(stand, "Running", 1000);
             }
@@ -160,8 +160,8 @@ public sealed class SandboxNodeManager : CustomNodeManager2
     {
         int n = ++burners[z];
         var burner = Folder(zones[z], $"Burner{n}");
-        Analog(burner, "Temp", 1000, 1250 + n * 5, 20, "°C");
-        Analog(burner, "GasFlow", 500, 80 + n * 3, 4, "m3/h");
+        Analog(burner, "Temp", 1000, 1250 + n * 5, 20, "°C", "Температура факела");
+        Analog(burner, "GasFlow", 500, 80 + n * 3, 4, "m3/h", "Расход газа");
         Discrete(burner, "Flame", 500);
         return burner;
     }
@@ -190,11 +190,12 @@ public sealed class SandboxNodeManager : CustomNodeManager2
         return folder;
     }
 
-    void Analog(FolderState parent, string name, int period, double nominal, double noise, string unit)
+    void Analog(FolderState parent, string name, int period, double nominal, double noise, string unit, string? description = null)
     {
         double phase = random.NextDouble() * Math.PI * 2;
         var variable = Variable(parent, name, DataTypeIds.Double, period,
-            t => Math.Round(nominal + noise * Math.Sin(t.TimeOfDay.TotalSeconds / 20 + phase) + noise * 0.3 * (Random.Shared.NextDouble() - 0.5), 3));
+            t => Math.Round(nominal + noise * Math.Sin(t.TimeOfDay.TotalSeconds / 20 + phase) + noise * 0.3 * (Random.Shared.NextDouble() - 0.5), 3),
+            description);
         variable.AddChild(new PropertyState<EUInformation>(variable)
         {
             SymbolicName = BrowseNames.EngineeringUnits,
@@ -211,13 +212,14 @@ public sealed class SandboxNodeManager : CustomNodeManager2
         });
     }
 
-    void Discrete(FolderState parent, string name, int period)
+    void Discrete(FolderState parent, string name, int period, string? description = null)
     {
         double phase = random.NextDouble() * 60;
-        Variable(parent, name, DataTypeIds.Boolean, period, t => (t.TimeOfDay.TotalSeconds + phase) % 60 < 45);
+        Variable(parent, name, DataTypeIds.Boolean, period, t => (t.TimeOfDay.TotalSeconds + phase) % 60 < 45, description);
     }
 
-    BaseDataVariableState Variable(FolderState parent, string name, NodeId dataType, int period, Func<DateTime, object> value)
+    /// <param name="description">Описание узла; null — не задано: проверка отката шаблона на DisplayName</param>
+    BaseDataVariableState Variable(FolderState parent, string name, NodeId dataType, int period, Func<DateTime, object> value, string? description = null)
     {
         var now = DateTime.UtcNow;
         var variable = new BaseDataVariableState(parent)
@@ -228,6 +230,7 @@ public sealed class SandboxNodeManager : CustomNodeManager2
             NodeId = new NodeId($"{parent.NodeId.Identifier}.{name}", NamespaceIndex),
             BrowseName = new QualifiedName(name, NamespaceIndex),
             DisplayName = name,
+            Description = description is null ? null : new LocalizedText("ru", description),
             DataType = dataType,
             ValueRank = ValueRanks.Scalar,
             AccessLevel = AccessLevels.CurrentRead,
