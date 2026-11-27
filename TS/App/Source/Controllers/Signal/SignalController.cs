@@ -17,8 +17,9 @@ namespace Promatis.Demo.MES.TS.TS.Controllers
     /// <summary>
     /// Контроллер справочника сигналов
     /// </summary>
-    /// <remarks>Изменение сигналов перезаписывает файл входов Telegraf; сохранение заводит недостающие уровни мнемокода</remarks>
+    /// <remarks>Изменение сигналов перезаписывает файл входов Telegraf и дашборды наборов (имена в заголовках); сохранение заводит недостающие уровни мнемокода</remarks>
     [TelegrafInputsRefresh]
+    [SignalSetDashboardsRefresh]
     public class SignalController : StandControllerBase<Signal, SignalDTO>
     {
         /// <summary>

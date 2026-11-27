@@ -9,13 +9,14 @@
 **`Promatis.Demo.MES.TS.TS.Domain`**
 - `OpcServer` — сервер OPC UA: наименование, endpoint;
 - `Signal` — сигнал: мнемокод, сервер, NodeId, период; `Code` — ключ ряда, выдаётся при создании;
-- `Measurement` — измерение DCA: `UId` метода расчёта, коды и наименования, агрегат, ссылка на сигнал.
+- `Measurement` — измерение DCA: `UId` метода расчёта, коды и наименования, агрегат, ссылка на сигнал;
+- `SignalSet` — набор сигналов; `SignalSetPanel` — панель набора: вид, ширина и высота в сетке Grafana, порядок; `SignalSetItem` — сигнал набора: один раз в наборе, на одной панели или без неё.
 
 **`Promatis.Demo.MES.TS.TS.Integration.Interface`** — контракт шины, общий с DCA (DCA ссылается на проект по относительному пути):
 - `EventNames.Measurement` (`TS_Measurement`) — событие `MeasurementMsg`: создание, изменение, удаление метода расчёта;
 - `CalculationMethod` — агрегат; числа как у `Promatis.MES.Domain.Interface.CalculationMethod`, без MES-пакетов.
 
-**`Promatis.Demo.MES.TS.TS.Data.NH`** — маппинги `OpcServer`, `Signal`, `MnemoLevel`, `Measurement`.
+**`Promatis.Demo.MES.TS.TS.Data.NH`** — маппинги `OpcServer`, `Signal`, `MnemoLevel`, `Measurement`, `SignalSet`, `SignalSetPanel`, `SignalSetItem`.
 
 **`Promatis.Demo.MES.TS.TS.OpcUa`** — клиент OPC UA на OPC Foundation .NET Standard 1.4.371 (последняя ветка с net462):
 - `OpcUaClient` — короткая сессия по запросу: `CheckConnectionAsync` читает `Server.ServerStatus`, `ReadValueAsync` — значение узла, `BrowseAsync` — дети узла (объекты и переменные, NodeId в форме `nsu=`);
@@ -29,19 +30,22 @@
 | `Signal` | CRUD сигналов; проверяет мнемокод, NodeId, период; `CheckTag` — прочитать значение узла по серверу и адресу из формы |
 | `Telegraf` | `GetConfig` — текст файла входов, `WriteConfig` — перезаписать файл |
 | `Measurement` | `GetList` — измерения; `Save` — задать сигнал по мнемокоду или снять связь. Создания и удаления нет — это делает шина |
+| `SignalSet` | `GetList` — наборы: ключи сигналов и панели с раскладкой; `Save` — набор целиком: панели пересоздаются, сигналы правятся на месте; `Remove` — набор с сигналами и панелями |
 
-Сохранение и удаление сервера или сигнала перезаписывает файл входов Telegraf.
+Сохранение и удаление сервера или сигнала перезаписывает файл входов Telegraf. Сохранение и удаление набора или сигнала перезаписывает дашборды наборов (`SignalSetDashboards`) в `Grafana.SetsDir` и просит Grafana перечитать provisioning — см. [Grafana](../../../doc/infrastructure/grafana.md#дашборды-наборов-сигналов).
 
 **`Promatis.Demo.MES.TS.TS.Configuration`**
 - `ModuleConfiguration : BaseModuleConfiguration` (`Promatis.Configuration`) — без MES-пакетов: их маппинги попали бы в базу TS;
-- при старте пишет файл входов Telegraf; путь — `Telegraf.InputsFile` в `app.config`;
+- при старте пишет файл входов Telegraf и дашборды наборов сигналов; пути — `Telegraf.InputsFile` и `Grafana.SetsDir` в `app.config`;
 - подписка `MeasurementEventHandler` на `TS_Measurement`: upsert по `UId`, удаление; ссылка на сигнал при изменении сохраняется, у метода `None` снимается.
 
 **`Promatis.Demo.MES.TS.TS.DataInit`**
 - `Initial` — таблицы по маппингам;
 - `SignalValue` — гипертаблица `signalvalue`, уникальные индексы сигнала, права `ts_collector` и `ts_viewer`;
 - `Measurement` — таблица измерений, уникальная тройка кодов;
-- `MeasurementAccess` — чтение измерений для `ts_viewer` (Grafana).
+- `MeasurementAccess` — чтение измерений для `ts_viewer` (Grafana);
+- `SignalSet` — наборы, панели и сигналы панелей; внешние ключи с каскадным удалением, чтение для `ts_viewer`;
+- `SignalSetPool` — сигнал принадлежит набору, панель необязательна; сигнал в наборе уникален.
 
 ## База
 
@@ -51,7 +55,7 @@
 
 ## UI
 
-SPA — `TS/UI` (React, Vite): серверы OPC UA, сигналы с деревом по мнемокоду, измерения DCA с выбором сигнала и группировкой по подразделению (дерево с вложенными), операции или параметру; у группы — счётчик «с сигналом / всего» и ссылка на дашборд «Измерения» Grafana. Сборка: `npm ci`, `npm run build` в `TS/UI`; цель `CopySpa` проекта Configuration кладёт `dist` в `wwwroot` модуля, путь — `/ui`.
+SPA — `TS/UI` (React, Vite): серверы OPC UA, сигналы с деревом по мнемокоду, измерения DCA с выбором сигнала и группировкой по подразделению (дерево с вложенными), операции или параметру; у группы — счётчик «с сигналом / всего» и ссылка на дашборд «Измерения» Grafana; наборы сигналов — редактор панелей с превью раскладки. Дашборды Grafana открываются в окне поверх UI. Сборка: `npm ci`, `npm run build` в `TS/UI`; цель `CopySpa` проекта Configuration кладёт `dist` в `wwwroot` модуля, путь — `/ui`.
 
 ## Запуск
 

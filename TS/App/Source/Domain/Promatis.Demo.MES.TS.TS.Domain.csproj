@@ -59,6 +59,11 @@
     <Compile Include="Signal\Signal.cs" />
     <Compile Include="Signal\SignalFactory.cs" />
     <Compile Include="Signal\SignalPeriods.cs" />
+    <Compile Include="SignalSet\SignalSet.cs" />
+    <Compile Include="SignalSet\SignalSetFactory.cs" />
+    <Compile Include="SignalSet\SignalSetItem.cs" />
+    <Compile Include="SignalSet\SignalSetPanel.cs" />
+    <Compile Include="SignalSet\SignalSetPanelKind.cs" />
   </ItemGroup>
   <ItemGroup>
     <None Include="packages.config" />

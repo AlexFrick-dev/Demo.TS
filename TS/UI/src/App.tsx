@@ -2,6 +2,7 @@ import { BrowserRouter, Link, Navigate, Route, Routes } from "react-router-dom";
 import { MeasurementPage } from "./references/MeasurementPage";
 import { OpcServerPage } from "./references/OpcServerPage";
 import { SignalPage } from "./references/SignalPage";
+import { SignalSetPage } from "./references/SignalSetPage";
 import { ConfirmProvider } from "./ui/confirm";
 import { GrafanaWindowProvider } from "./ui/grafana";
 import { Layout } from "./ui/Layout";
@@ -27,6 +28,7 @@ export function App() {
                   <Route path="signals" element={<SignalPage />} />
                   <Route path="measurements" element={<MeasurementPage />} />
                 </Route>
+                <Route path="sets" element={<SignalSetPage />} />
                 <Route path="*" element={<NotFound />} />
               </Route>
             </Routes>

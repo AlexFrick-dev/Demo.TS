@@ -102,6 +102,7 @@
     </Reference>
     <Reference Include="System.Configuration" />
     <Reference Include="System.Core" />
+    <Reference Include="System.Data" />
     <Reference Include="System.Memory, Version=4.0.1.1, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51, processorArchitecture=MSIL">
       <HintPath>..\.packages\System.Memory.4.5.4\lib\net461\System.Memory.dll</HintPath>
     </Reference>
@@ -142,6 +143,8 @@
     <Compile Include="Migrations\8459086617_MnemoLevelAccess.cs" />
     <Compile Include="Migrations\8459730243_Measurement.cs" />
     <Compile Include="Migrations\8459757139_MeasurementAccess.cs" />
+    <Compile Include="Migrations\8490849723_SignalSet.cs" />
+    <Compile Include="Migrations\8490868597_SignalSetPool.cs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Data.NH\Promatis.Demo.MES.TS.TS.Data.NH.csproj">
@@ -189,6 +192,12 @@
     </EmbeddedResource>
     <EmbeddedResource Include="Migrations\8459757139_MeasurementAccess.cdbm">
       <DependentUpon>8459757139_MeasurementAccess.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Migrations\8490849723_SignalSet.cdbm">
+      <DependentUpon>8490849723_SignalSet.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Migrations\8490868597_SignalSetPool.cdbm">
+      <DependentUpon>8490868597_SignalSetPool.cs</DependentUpon>
     </EmbeddedResource>
   </ItemGroup>
   <Import Project="..\.packages\System.Text.Json.6.0.0\build\System.Text.Json.targets" Condition="Exists('..\.packages\System.Text.Json.6.0.0\build\System.Text.Json.targets')" />

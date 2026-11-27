@@ -9,3 +9,14 @@ providers:
     disableDeletion: true
     options:
       path: /var/lib/grafana/dashboards
+
+  # Наборы сигналов: файлы set-*.json пишет модуль TS по базе (Grafana.SetsDir) и просит
+  # перечитать provisioning (POST /api/admin/provisioning/dashboards/reload): изменения файлов
+  # с хоста Windows Grafana сама не видит. Удалённый набор — удалённый файл и удалённый дашборд.
+  - name: ts-sets
+    folder: Наборы сигналов
+    type: file
+    allowUiUpdates: false
+    disableDeletion: false
+    options:
+      path: /var/lib/grafana/sets

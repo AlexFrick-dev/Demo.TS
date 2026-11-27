@@ -20,6 +20,7 @@ dist/
 # Стенд: файлы, которые пишут скрипты и модуль TS
 deploy/.env
 deploy/telegraf/conf.d/inputs.generated.conf
+deploy/grafana/sets/*.json
 
 # Логи
 *.log

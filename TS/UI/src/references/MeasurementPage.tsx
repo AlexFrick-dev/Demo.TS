@@ -2,7 +2,6 @@ import {
   useCallback,
   useEffect,
   useMemo,
-  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -19,8 +18,7 @@ import {
   methodLabel,
   type Measurement,
 } from "../api/measurement";
-import { mnemoLevelApi } from "../api/mnemoLevel";
-import { LEVEL_SEPARATOR, signalApi, type Signal } from "../api/signal";
+import { LEVEL_SEPARATOR, type Signal } from "../api/signal";
 import { matches, pluralRecords, Skeleton } from "../ui/common";
 import {
   IconActivity,
@@ -33,6 +31,7 @@ import {
 } from "../ui/icons";
 import { GrafanaLink } from "../ui/grafana";
 import { PageHeader } from "../ui/Layout";
+import { SignalPicker } from "./SignalPicker";
 import { useToast } from "../ui/toast";
 
 /** Ось группировки измерений. */
@@ -130,6 +129,11 @@ export function MeasurementPage() {
   );
 
   const selected = items?.find((x) => x.UId === current) ?? null;
+  // Сигнал выбранного измерения — значок «привязан» в дереве
+  const linkedCodes = useMemo(
+    () => new Set(selected?.SignalMnemoCode ? [selected.SignalMnemoCode] : []),
+    [selected?.SignalMnemoCode],
+  );
 
   function select(x: Measurement) {
     if (!linking || isNoMethod(x.CalculationMethod)) return;
@@ -383,269 +387,27 @@ export function MeasurementPage() {
 
         {linking && (
           <SignalPicker
-            measurement={selected}
-            selected={signal}
+            chosen={signal?.MnemoCode ?? null}
+            marked={linkedCodes}
+            markLabel="привязан"
+            focus={selected?.UnitCode ?? null}
+            reveal={
+              selected && {
+                key: selected.UId,
+                code: selected.SignalMnemoCode,
+                node: selected.SignalMnemoCode ? null : selected.UnitCode,
+              }
+            }
             onSelect={setSignal}
             onPick={(s) => {
               setSignal(s);
               void link(selected, s);
             }}
+            hint="Двойной клик по сигналу — связать сразу"
           />
         )}
       </div>
     </>
-  );
-}
-
-interface TreeNode {
-  /** Путь узла — префикс мнемокода. */
-  path: string;
-  segment: string;
-  children: TreeNode[];
-  /** Сигналы прямо в узле. */
-  signals: Signal[];
-}
-
-/** Дерево сигналов: узлы — уровни мнемокода, листья — сигналы. */
-function buildSignalTree(signals: Signal[]): TreeNode[] {
-  const root: TreeNode = { path: "", segment: "", children: [], signals: [] };
-  const index = new Map<string, TreeNode>();
-  for (const s of signals) {
-    const levels = s.MnemoCode.split(LEVEL_SEPARATOR).slice(0, -1);
-    let node = root;
-    let path = "";
-    for (const level of levels) {
-      path = path ? path + LEVEL_SEPARATOR + level : level;
-      let child = index.get(path);
-      if (!child) {
-        child = { path, segment: level, children: [], signals: [] };
-        index.set(path, child);
-        node.children.push(child);
-      }
-      node = child;
-    }
-    node.signals.push(s);
-  }
-  const sort = (nodes: TreeNode[]) => {
-    nodes.sort((a, b) => a.segment.localeCompare(b.segment));
-    nodes.forEach((n) => {
-      n.signals.sort((a, b) => a.MnemoCode.localeCompare(b.MnemoCode));
-      sort(n.children);
-    });
-  };
-  sort(root.children);
-  return root.children;
-}
-
-/** Узел сигнала — мнемокод без последнего уровня. */
-function nodeOfCode(code: string) {
-  const cut = code.lastIndexOf(LEVEL_SEPARATOR);
-  return cut > 0 ? code.slice(0, cut) : null;
-}
-
-/** Уровни на пути к сигналу: WBF.ZONE01.TEMP_ACT_C → WBF, WBF.ZONE01. */
-function pathOf(code: string | null) {
-  const node = code ? nodeOfCode(code) : null;
-  return new Set(node ? prefixes(node) : []);
-}
-
-/** Все префиксы пути: WBF.ZONE01 → WBF, WBF.ZONE01. */
-function prefixes(path: string) {
-  const parts = path.split(LEVEL_SEPARATOR);
-  return parts.map((_, i) => parts.slice(0, i + 1).join(LEVEL_SEPARATOR));
-}
-
-interface SignalPickerProps {
-  /** Выбранное измерение: дерево раскрывается на его сигнале, а без сигнала — на его подразделении. */
-  measurement: Measurement | null;
-  /** Сигнал, выбранный кликом в дереве; null — подсвечивается сигнал измерения. */
-  selected: Signal | null;
-  onSelect: (signal: Signal) => void;
-  /** Двойной клик — выбрать и сразу связать. */
-  onPick: (signal: Signal) => void;
-}
-
-const SEARCH_LIMIT = 200;
-
-function SignalPicker({
-  measurement,
-  selected,
-  onSelect,
-  onPick,
-}: SignalPickerProps) {
-  const toast = useToast();
-  const [signals, setSignals] = useState<Signal[] | null>(null);
-  const [names, setNames] = useState<Map<string, string>>(() => new Map());
-  const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
-  const [query, setQuery] = useState("");
-  const scroller = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    Promise.all([signalApi.list(), mnemoLevelApi.list()])
-      .then(([list, levels]) => {
-        setSignals(list);
-        setNames(new Map(levels.map((l) => [l.MnemoCode, l.Name])));
-      })
-      .catch((e) => {
-        setSignals([]);
-        toast.error(errorText(e));
-      });
-  }, [toast]);
-
-  const tree = useMemo(() => buildSignalTree(signals ?? []), [signals]);
-
-  // Две подсветки по полному мнемокоду: выбранный кликом сигнал и уже привязанный к измерению
-  const chosen = selected?.MnemoCode ?? null;
-  const linked = measurement?.SignalMnemoCode ?? null;
-  const unit = measurement?.UnitCode ?? null;
-
-  const chosenPath = useMemo(() => pathOf(chosen), [chosen]);
-  const linkedPath = useMemo(() => pathOf(linked), [linked]);
-  const unitPath = useMemo(() => new Set(unit ? prefixes(unit) : []), [unit]);
-
-  function nodeClass(path: string) {
-    return [
-      chosenPath.has(path) && " on-path",
-      linkedPath.has(path) && " linked-path",
-      unitPath.has(path) && " focus",
-    ]
-      .filter(Boolean)
-      .join("");
-  }
-
-  // Новое измерение — раскрыть путь до его сигнала (или подразделения) и прокрутить к сигналу
-  useEffect(() => {
-    if (!measurement || !signals) return;
-    const node = linked ? nodeOfCode(linked) : unit;
-    if (!node) return;
-    setQuery("");
-    setExpanded((set) => new Set([...set, ...prefixes(node)]));
-    requestAnimationFrame(() => {
-      const box = scroller.current;
-      const el =
-        (linked &&
-          box?.querySelector<HTMLElement>(
-            `[data-code="${CSS.escape(linked)}"]`,
-          )) ||
-        box?.querySelector<HTMLElement>(`[data-path="${CSS.escape(node)}"]`);
-      el?.scrollIntoView({ block: linked ? "center" : "start" });
-    });
-    // Только при смене измерения: клик по сигналу дерево не перематывает
-  }, [measurement?.UId, signals]);
-
-  const found = useMemo(() => {
-    if (!query.trim() || !signals) return null;
-    return signals
-      .filter((s) => matches(query, s.MnemoCode, s.Name))
-      .slice(0, SEARCH_LIMIT);
-  }, [query, signals]);
-
-  function toggle(path: string) {
-    setExpanded((set) => {
-      const next = new Set(set);
-      if (!next.delete(path)) next.add(path);
-      return next;
-    });
-  }
-
-  function leaf(s: Signal, depth: number, full = false) {
-    return (
-      <div
-        key={s.UId}
-        className={`tree-node tree-leaf${chosen === s.MnemoCode ? " active" : ""}${linked === s.MnemoCode ? " linked" : ""}`}
-        data-code={s.MnemoCode}
-        style={{ paddingLeft: 8 + depth * 16 }}
-        onClick={() => onSelect(s)}
-        onDoubleClick={() => onPick(s)}
-        title={s.MnemoCode}
-      >
-        <span className="tree-toggle hidden" />
-        <span className="tree-label">
-          {s.Name && s.Name !== s.MnemoCode ? (
-            s.Name
-          ) : (
-            <span className="tree-unnamed">{s.MnemoCode}</span>
-          )}{" "}
-          <span className="tree-code">
-            {full
-              ? s.MnemoCode
-              : s.MnemoCode.slice(s.MnemoCode.lastIndexOf(LEVEL_SEPARATOR) + 1)}
-          </span>
-        </span>
-        {linked === s.MnemoCode && (
-          <span className="linked-badge">привязан</span>
-        )}
-      </div>
-    );
-  }
-
-  function render(nodes: TreeNode[], depth: number): ReactNode {
-    return nodes.map((n) => {
-      const open = expanded.has(n.path);
-      const name = names.get(n.path);
-      return (
-        <div key={n.path}>
-          <div
-            className={`tree-node${nodeClass(n.path)}`}
-            style={{ paddingLeft: 8 + depth * 16 }}
-            data-path={n.path}
-            onClick={() => toggle(n.path)}
-          >
-            <span className={`tree-toggle${open ? " open" : ""}`}>
-              <IconChevron size={14} />
-            </span>
-            <IconFolder size={14} />
-            <span className="tree-label" title={n.path}>
-              {name && name !== n.segment ? (
-                <>
-                  {name} <span className="tree-code">{n.segment}</span>
-                </>
-              ) : (
-                <span className="tree-unnamed">{n.segment}</span>
-              )}
-            </span>
-          </div>
-          {open && (
-            <>
-              {render(n.children, depth + 1)}
-              {n.signals.map((s) => leaf(s, depth + 1))}
-            </>
-          )}
-        </div>
-      );
-    });
-  }
-
-  return (
-    <div className="card picker">
-      <div className="card-toolbar">
-        <div className="search">
-          <IconSearch />
-          <input
-            className="input"
-            placeholder="Поиск сигнала"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-        </div>
-      </div>
-      <div className="tree picker-tree" ref={scroller}>
-        {signals === null ? (
-          <Skeleton />
-        ) : found ? (
-          found.length === 0 ? (
-            <div className="empty">
-              <div className="empty-title">Ничего не найдено</div>
-            </div>
-          ) : (
-            found.map((s) => leaf(s, 0, true))
-          )
-        ) : (
-          render(tree, 0)
-        )}
-      </div>
-      <div className="picker-hint">Двойной клик по сигналу — связать сразу</div>
-    </div>
   );
 }
 

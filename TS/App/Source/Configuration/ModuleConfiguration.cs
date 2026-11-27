@@ -87,6 +87,26 @@ namespace Promatis.Demo.MES.TS.TS.Configuration
             base.InitializeAppBuilder(builder, config, iocContainer, logger);
 
             WriteTelegrafInputs(logger);
+            WriteSignalSetDashboards(logger);
+        }
+
+        /// <summary>
+        /// Приводит дашборды наборов сигналов к базе; сбой не мешает старту модуля
+        /// </summary>
+        private static void WriteSignalSetDashboards(ILogger logger)
+        {
+            try
+            {
+                string dir = Controllers.SignalSetDashboards.Write();
+                if (dir == null)
+                    logger.Warn("Grafana.SetsDir не задан — дашборды наборов сигналов не пишутся.");
+                else
+                    logger.Info($"Дашборды наборов сигналов: {dir}");
+            }
+            catch (Exception ex)
+            {
+                logger.Error(ex, "Не удалось записать дашборды наборов сигналов");
+            }
         }
 
         /// <summary>

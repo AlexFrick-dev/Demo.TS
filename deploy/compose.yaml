@@ -108,6 +108,8 @@ services:
     volumes:
       - ./grafana/provisioning:/etc/grafana/provisioning:ro
       - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+      # дашборды наборов сигналов: файлы пишет модуль TS (Grafana.SetsDir)
+      - ./grafana/sets:/var/lib/grafana/sets:ro
     # 3000 оставлен другим стендам на этой машине
     ports:
       - "3001:3000"

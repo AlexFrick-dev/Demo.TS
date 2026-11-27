@@ -1,0 +1,870 @@
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type DragEvent,
+  type ReactNode,
+} from "react";
+import { EMPTY_UID, errorText } from "../api/client";
+import { grafanaApi, type GrafanaSettings } from "../api/grafana";
+import { signalApi, type Signal } from "../api/signal";
+import {
+  GRID_WIDTH,
+  newPanel,
+  PANEL_HEIGHTS,
+  PANEL_WIDTHS,
+  PanelKind,
+  signalSetApi,
+  type SignalSet,
+  type SignalSetPanel,
+} from "../api/signalSet";
+import { Skeleton } from "../ui/common";
+import { useConfirm } from "../ui/confirm";
+import { GrafanaLink } from "../ui/grafana";
+import { IconLayers, IconPlus, IconTrash, IconX } from "../ui/icons";
+import { PageHeader } from "../ui/Layout";
+import { Field } from "../ui/Modal";
+import { useToast } from "../ui/toast";
+import { SignalPicker } from "./SignalPicker";
+
+/** Тип данных перетаскивания: ключ ряда сигнала. */
+const DRAG_TYPE = "application/x-ts-signal";
+
+function emptySet(): SignalSet {
+  return {
+    UId: EMPTY_UID,
+    Name: "",
+    Description: null,
+    DashboardUid: null,
+    SignalCodes: [],
+    Panels: [newPanel()],
+  };
+}
+
+function dashboardUrl(grafana: GrafanaSettings, set: SignalSet) {
+  return `${grafana.Url}/d/${set.DashboardUid}`;
+}
+
+/** Убирает сигнал со всех панелей. */
+function unplace(set: SignalSet, code: number): SignalSet {
+  return {
+    ...set,
+    Panels: set.Panels.map((p) =>
+      p.SignalCodes.includes(code)
+        ? { ...p, SignalCodes: p.SignalCodes.filter((c) => c !== code) }
+        : p,
+    ),
+  };
+}
+
+/**
+ * Кладёт сигнал на панель: перед сигналом before или в конец; panel null — снять с панели.
+ * Сигнал лежит не больше чем на одной панели, поэтому с прежней он снимается.
+ */
+function place(
+  set: SignalSet,
+  code: number,
+  panel: number | null,
+  before: number | null = null,
+): SignalSet {
+  const next = unplace(set, code);
+  if (panel === null) return next;
+  return {
+    ...next,
+    Panels: next.Panels.map((p, i) => {
+      if (i !== panel) return p;
+      const codes = [...p.SignalCodes];
+      const at = before === null ? -1 : codes.indexOf(before);
+      codes.splice(at < 0 ? codes.length : at, 0, code);
+      return { ...p, SignalCodes: codes };
+    }),
+  };
+}
+
+function dragCode(e: DragEvent): number | null {
+  const raw = e.dataTransfer.getData(DRAG_TYPE);
+  return raw ? Number(raw) : null;
+}
+
+function startDrag(e: DragEvent, code: number) {
+  e.stopPropagation();
+  e.dataTransfer.setData(DRAG_TYPE, String(code));
+  e.dataTransfer.effectAllowed = "move";
+}
+
+/** Обработчики зоны сброса; over — подсветка, пока над зоной тащат сигнал. */
+function useDropZone(onDrop: (code: number) => void) {
+  const [over, setOver] = useState(false);
+  return {
+    over,
+    props: {
+      onDragOver: (e: DragEvent) => {
+        if (!e.dataTransfer.types.includes(DRAG_TYPE)) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = "move";
+        setOver(true);
+      },
+      onDragLeave: (e: DragEvent) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node)) setOver(false);
+      },
+      onDrop: (e: DragEvent) => {
+        e.preventDefault();
+        setOver(false);
+        const code = dragCode(e);
+        if (code !== null) onDrop(code);
+      },
+    },
+  };
+}
+
+export function SignalSetPage() {
+  const toast = useToast();
+  const confirm = useConfirm();
+
+  const [sets, setSets] = useState<SignalSet[] | null>(null);
+  const [signals, setSignals] = useState<Signal[]>([]);
+  // Без адреса Grafana в настройках модуля ссылок нет
+  const [grafana, setGrafana] = useState<GrafanaSettings | null>(null);
+
+  // Черновик открытого набора; изменения живут в нём до «Сохранить»
+  const [draft, setDraft] = useState<SignalSet | null>(null);
+  const [dirty, setDirty] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [active, setActive] = useState<number | null>(null);
+  // Справа открыто дерево сигналов: щелчок добавляет сигнал в набор или убирает
+  const [picking, setPicking] = useState(false);
+
+  const load = useCallback(async () => {
+    try {
+      setSets(await signalSetApi.list());
+    } catch (e) {
+      setSets([]);
+      toast.error(errorText(e));
+    }
+  }, [toast]);
+
+  useEffect(() => {
+    void load();
+    signalApi
+      .list()
+      .then(setSignals)
+      .catch((e) => toast.error(errorText(e)));
+    grafanaApi
+      .settings()
+      .then((s) => setGrafana(s.Url ? s : null))
+      .catch(() => setGrafana(null));
+  }, [load, toast]);
+
+  const byCode = useMemo(
+    () => new Map(signals.map((s) => [s.Code ?? 0, s])),
+    [signals],
+  );
+
+  async function open(next: SignalSet | null) {
+    if (
+      dirty &&
+      !(await confirm({
+        title: "Отменить изменения?",
+        text: "Набор не сохранён.",
+        confirmText: "Отменить",
+        danger: true,
+      }))
+    )
+      return;
+    setDraft(next && structuredClone(next));
+    setDirty(false);
+    setError(null);
+    setActive(null);
+    setPicking(false);
+  }
+
+  function change(update: (set: SignalSet) => SignalSet) {
+    setDraft((d) => d && update(d));
+    setDirty(true);
+  }
+
+  function changePanel(index: number, update: Partial<SignalSetPanel>) {
+    change((d) => ({
+      ...d,
+      Panels: d.Panels.map((p, i) => (i === index ? { ...p, ...update } : p)),
+    }));
+  }
+
+  function movePanel(index: number, delta: number) {
+    change((d) => {
+      const panels = [...d.Panels];
+      const [panel] = panels.splice(index, 1);
+      panels.splice(index + delta, 0, panel);
+      return { ...d, Panels: panels };
+    });
+    setActive(index + delta);
+  }
+
+  // Сигналы удалённой панели остаются в наборе — вернутся в список неразложенных
+  function removePanel(index: number) {
+    change((d) => ({ ...d, Panels: d.Panels.filter((_, i) => i !== index) }));
+    setActive(null);
+  }
+
+  function addPanel() {
+    change((d) => ({ ...d, Panels: [...d.Panels, newPanel()] }));
+    setActive(draft?.Panels.length ?? 0);
+  }
+
+  /** Щелчок в дереве: сигнала нет в наборе — добавить, есть — убрать из набора и с панели. */
+  function toggleInSet(signal: Signal) {
+    if (signal.Code === null) return;
+    const code = signal.Code;
+    change((d) =>
+      d.SignalCodes.includes(code)
+        ? {
+            ...unplace(d, code),
+            SignalCodes: d.SignalCodes.filter((c) => c !== code),
+          }
+        : { ...d, SignalCodes: [...d.SignalCodes, code] },
+    );
+  }
+
+  function removeFromSet(code: number) {
+    change((d) => ({
+      ...unplace(d, code),
+      SignalCodes: d.SignalCodes.filter((c) => c !== code),
+    }));
+  }
+
+  function moveSignal(
+    code: number,
+    panel: number | null,
+    before: number | null = null,
+  ) {
+    change((d) => place(d, code, panel, before));
+    if (panel !== null) setActive(panel);
+  }
+
+  // Номер панели сигнала, с единицы; нет — не разложен
+  const panelOf = useMemo(() => {
+    const map = new Map<number, number>();
+    draft?.Panels.forEach((p, i) =>
+      p.SignalCodes.forEach((c) => map.set(c, i + 1)),
+    );
+    return map;
+  }, [draft]);
+
+  const inSet = useMemo(
+    () =>
+      new Set(
+        (draft?.SignalCodes ?? [])
+          .map((c) => byCode.get(c)?.MnemoCode)
+          .filter((m): m is string => !!m),
+      ),
+    [draft?.SignalCodes, byCode],
+  );
+
+  async function save() {
+    if (!draft) return;
+    setBusy(true);
+    try {
+      const result = await signalSetApi.save(draft);
+      if (!result.IsSuccess) {
+        setError(
+          Object.values(result.ValidationErrors ?? {}).join("; ") ||
+            result.Message ||
+            "Не сохранено",
+        );
+        return;
+      }
+      setError(null);
+      const list = await signalSetApi.list();
+      setSets(list);
+      setDraft(
+        structuredClone(list.find((x) => x.UId === result.UId) ?? draft),
+      );
+      setDirty(false);
+      toast.success(
+        `Набор «${draft.Name.trim()}» сохранён, дашборд Grafana обновлён`,
+      );
+    } catch (e) {
+      toast.error(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function remove() {
+    if (!draft || draft.UId === EMPTY_UID) return;
+    if (
+      !(await confirm({
+        title: `Удалить набор «${draft.Name}»?`,
+        text: "Дашборд набора тоже удалится.",
+        confirmText: "Удалить",
+        danger: true,
+      }))
+    )
+      return;
+    try {
+      await signalSetApi.remove(draft.UId);
+      toast.success(`Набор «${draft.Name}» удалён`);
+      setDraft(null);
+      setDirty(false);
+      await load();
+    } catch (e) {
+      toast.error(errorText(e));
+    }
+  }
+
+  const saved = draft !== null && draft.UId !== EMPTY_UID;
+
+  return (
+    <>
+      <PageHeader
+        section="Наблюдение"
+        title="Наборы сигналов"
+        subtitle="Набор — свой список сигналов поверх иерархии. Сигналы набора раскладываются по панелям перетаскиванием; по набору модуль строит дашборд Grafana."
+        actions={
+          draft && (
+            <div className="header-actions">
+              {saved && grafana && !dirty && (
+                <GrafanaLink
+                  url={dashboardUrl(grafana, draft)}
+                  title={`Набор «${draft.Name}»`}
+                />
+              )}
+              {saved && (
+                <button
+                  className="btn"
+                  onClick={() => void remove()}
+                  disabled={busy}
+                >
+                  <IconTrash /> Удалить
+                </button>
+              )}
+              <button
+                className="btn btn-primary"
+                onClick={() => void save()}
+                disabled={busy || !dirty}
+              >
+                Сохранить
+              </button>
+            </div>
+          )
+        }
+      />
+
+      <div className={`split split-sets${picking && draft ? " picking" : ""}`}>
+        <div className="set-side">
+          <div className="card">
+            <div className="card-toolbar">
+              <span className="count">Наборы</span>
+              <button className="btn" onClick={() => void open(emptySet())}>
+                <IconPlus /> Новый
+              </button>
+            </div>
+            {sets === null ? (
+              <Skeleton />
+            ) : sets.length === 0 ? (
+              <div className="empty">
+                <div className="empty-title">Наборов пока нет</div>
+                <div>Соберите сигналы, которые смотрят вместе.</div>
+              </div>
+            ) : (
+              <div className="tree set-list">
+                {sets.map((s) => (
+                  <div
+                    key={s.UId}
+                    className={`tree-node${draft?.UId === s.UId ? " active" : ""}`}
+                    onClick={() => void open(s)}
+                  >
+                    <IconLayers size={14} />
+                    <span
+                      className="tree-label"
+                      title={s.Description ?? s.Name}
+                    >
+                      {s.Name}
+                    </span>
+                    <span className="tree-count" title="Панелей / сигналов">
+                      {s.Panels.length}/{s.SignalCodes.length}
+                    </span>
+                    {grafana && (
+                      <GrafanaLink
+                        url={dashboardUrl(grafana, s)}
+                        title={`Набор «${s.Name}»`}
+                      />
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {draft && (
+            <SetSignals
+              set={draft}
+              byCode={byCode}
+              panelOf={panelOf}
+              picking={picking}
+              onPick={() => setPicking((p) => !p)}
+              onRemove={removeFromSet}
+              onUnplace={(code) => moveSignal(code, null)}
+            />
+          )}
+        </div>
+
+        {draft === null ? (
+          <div className="card">
+            <div className="empty">
+              <div className="empty-icon">
+                <IconLayers size={22} />
+              </div>
+              <div className="empty-title">Выберите набор</div>
+              <div>Или создайте новый.</div>
+            </div>
+          </div>
+        ) : (
+          <div className="set-editor">
+            <div className="card set-head">
+              <Field label="Название" required>
+                <input
+                  className="input"
+                  value={draft.Name}
+                  placeholder="Нагрев: зоны печи"
+                  onChange={(e) =>
+                    change((d) => ({ ...d, Name: e.target.value }))
+                  }
+                />
+              </Field>
+              <Field label="Описание">
+                <input
+                  className="input"
+                  value={draft.Description ?? ""}
+                  placeholder="Для кого и зачем набор"
+                  onChange={(e) =>
+                    change((d) => ({ ...d, Description: e.target.value }))
+                  }
+                />
+              </Field>
+              {error && <div className="notice notice-error">{error}</div>}
+            </div>
+
+            <div className="card">
+              <div className="card-toolbar">
+                <span className="count">
+                  Раскладка — как на дашборде: панели идут слева направо, не
+                  влезшая переносится. Сигнал можно бросить и сюда
+                </span>
+              </div>
+              <LayoutPreview
+                set={draft}
+                byCode={byCode}
+                active={active}
+                onSelect={setActive}
+                onDrop={(code, panel) => moveSignal(code, panel)}
+              />
+            </div>
+
+            {draft.Panels.map((panel, i) => (
+              <PanelEditor
+                key={i}
+                index={i}
+                count={draft.Panels.length}
+                panel={panel}
+                active={active === i}
+                byCode={byCode}
+                onFocus={() => setActive(i)}
+                onChange={(update) => changePanel(i, update)}
+                onMove={(delta) => movePanel(i, delta)}
+                onRemove={() => removePanel(i)}
+                onDrop={(code, before) => moveSignal(code, i, before)}
+                onUnplace={(code) => moveSignal(code, null)}
+              />
+            ))}
+
+            <button className="btn set-add-panel" onClick={addPanel}>
+              <IconPlus /> Панель
+            </button>
+          </div>
+        )}
+
+        {picking && draft && (
+          <SignalPicker
+            title={
+              <>
+                <span>Сигналы набора «{draft.Name.trim() || "новый"}»</span>
+                <button className="btn" onClick={() => setPicking(false)}>
+                  Готово
+                </button>
+              </>
+            }
+            marked={inSet}
+            markLabel="в наборе"
+            onSelect={toggleInSet}
+            hint="Щелчок по сигналу — добавить в набор или убрать из него"
+          />
+        )}
+      </div>
+    </>
+  );
+}
+
+function signalLabel(code: number, byCode: Map<number, Signal>) {
+  const s = byCode.get(code);
+  return {
+    name: s?.Name || s?.MnemoCode || `сигнал ${code}`,
+    mnemo: s?.MnemoCode ?? "удалён из справочника",
+  };
+}
+
+/** Сигналы набора: неразложенные сверху; список — и зона сброса «снять с панели». */
+function SetSignals({
+  set,
+  byCode,
+  panelOf,
+  picking,
+  onPick,
+  onRemove,
+  onUnplace,
+}: {
+  set: SignalSet;
+  byCode: Map<number, Signal>;
+  panelOf: Map<number, number>;
+  picking: boolean;
+  onPick: () => void;
+  onRemove: (code: number) => void;
+  onUnplace: (code: number) => void;
+}) {
+  const drop = useDropZone(onUnplace);
+  const ordered = useMemo(
+    () =>
+      [...set.SignalCodes].sort(
+        (a, b) =>
+          (panelOf.get(a) ?? 0) - (panelOf.get(b) ?? 0) ||
+          signalLabel(a, byCode).mnemo.localeCompare(
+            signalLabel(b, byCode).mnemo,
+          ),
+      ),
+    [set.SignalCodes, panelOf, byCode],
+  );
+  const loose = set.SignalCodes.filter((c) => !panelOf.has(c)).length;
+
+  return (
+    <div
+      className={`card set-pool${drop.over ? " drop-over" : ""}`}
+      {...drop.props}
+    >
+      <div className="card-toolbar">
+        <span className="count">
+          Сигналы набора · {set.SignalCodes.length}
+          {loose > 0 && ` · не разложено ${loose}`}
+        </span>
+        <button
+          className={`btn${picking ? " btn-primary" : ""}`}
+          onClick={onPick}
+        >
+          {picking ? (
+            "Готово"
+          ) : (
+            <>
+              <IconPlus /> Добавить
+            </>
+          )}
+        </button>
+      </div>
+      {ordered.length === 0 ? (
+        <div className="empty">
+          <div>Добавьте сигналы из дерева, затем перетащите их на панели.</div>
+        </div>
+      ) : (
+        <div className="set-pool-list">
+          {ordered.map((code) => {
+            const { name, mnemo } = signalLabel(code, byCode);
+            const panel = panelOf.get(code);
+            return (
+              <div
+                key={code}
+                className={`set-pool-item${panel ? "" : " loose"}`}
+                draggable
+                onDragStart={(e) => startDrag(e, code)}
+                title={`${mnemo} — перетащите на панель`}
+              >
+                <span className="set-pool-name">
+                  {name}
+                  <span className="mono">{mnemo}</span>
+                </span>
+                {panel ? (
+                  <span
+                    className="set-preview-num"
+                    title={`На панели ${panel}`}
+                  >
+                    {panel}
+                  </span>
+                ) : (
+                  <span className="set-pool-loose">не на панели</span>
+                )}
+                <button
+                  type="button"
+                  className="icon-btn"
+                  title="Убрать из набора"
+                  onClick={() => onRemove(code)}
+                >
+                  <IconX size={12} />
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      )}
+      <div className="picker-hint">
+        Перетащите сигнал на панель; обратно сюда — снять с панели
+      </div>
+    </div>
+  );
+}
+
+function panelTitle(panel: SignalSetPanel, byCode: Map<number, Signal>) {
+  if (panel.Title?.trim()) return panel.Title.trim();
+  if (panel.SignalCodes.length === 0) return "Нет сигналов";
+  if (panel.SignalCodes.length > 3)
+    return `${panel.SignalCodes.length} сигналов`;
+  return panel.SignalCodes.map((c) => signalLabel(c, byCode).name).join(", ");
+}
+
+/** Сетка 24 колонки, как у Grafana: CSS grid раскладывает панели тем же потоком, что и генератор дашборда. */
+function LayoutPreview({
+  set,
+  byCode,
+  active,
+  onSelect,
+  onDrop,
+}: {
+  set: SignalSet;
+  byCode: Map<number, Signal>;
+  active: number | null;
+  onSelect: (index: number) => void;
+  onDrop: (code: number, panel: number) => void;
+}) {
+  if (set.Panels.length === 0)
+    return <div className="empty">Добавьте панель.</div>;
+  return (
+    <div
+      className="set-preview"
+      style={{ gridTemplateColumns: `repeat(${GRID_WIDTH}, 1fr)` }}
+    >
+      {set.Panels.map((p, i) => (
+        <PreviewPanel
+          key={i}
+          index={i}
+          panel={p}
+          byCode={byCode}
+          active={active === i}
+          onSelect={() => onSelect(i)}
+          onDrop={(code) => onDrop(code, i)}
+        />
+      ))}
+    </div>
+  );
+}
+
+function PreviewPanel({
+  index,
+  panel,
+  byCode,
+  active,
+  onSelect,
+  onDrop,
+}: {
+  index: number;
+  panel: SignalSetPanel;
+  byCode: Map<number, Signal>;
+  active: boolean;
+  onSelect: () => void;
+  onDrop: (code: number) => void;
+}) {
+  const drop = useDropZone(onDrop);
+  return (
+    <button
+      type="button"
+      className={`set-preview-panel${active ? " active" : ""}${drop.over ? " drop-over" : ""}`}
+      style={{ gridColumn: `span ${panel.Width}`, height: panel.Height * 9 }}
+      onClick={onSelect}
+      {...drop.props}
+    >
+      <span className="set-preview-num">{index + 1}</span>
+      <span className="set-preview-title">{panelTitle(panel, byCode)}</span>
+      <span className="set-preview-kind">
+        {panel.Kind === PanelKind.Table ? "таблица" : "график"}
+      </span>
+    </button>
+  );
+}
+
+interface PanelEditorProps {
+  index: number;
+  count: number;
+  panel: SignalSetPanel;
+  active: boolean;
+  byCode: Map<number, Signal>;
+  onFocus: () => void;
+  onChange: (update: Partial<SignalSetPanel>) => void;
+  onMove: (delta: number) => void;
+  onRemove: () => void;
+  /** Сброс сигнала на панель: перед сигналом before или в конец. */
+  onDrop: (code: number, before: number | null) => void;
+  onUnplace: (code: number) => void;
+}
+
+function PanelEditor({
+  index,
+  count,
+  panel,
+  active,
+  byCode,
+  onFocus,
+  onChange,
+  onMove,
+  onRemove,
+  onDrop,
+  onUnplace,
+}: PanelEditorProps) {
+  const drop = useDropZone((code) => onDrop(code, null));
+
+  return (
+    <div
+      className={`card set-panel${active ? " active" : ""}${drop.over ? " drop-over" : ""}`}
+      onFocus={onFocus}
+      onClick={onFocus}
+      {...drop.props}
+    >
+      <div className="set-panel-head">
+        <span className="set-preview-num">{index + 1}</span>
+        <input
+          className="input"
+          value={panel.Title ?? ""}
+          placeholder={panelTitle({ ...panel, Title: null }, byCode)}
+          title="Заголовок; пусто — по сигналам"
+          onChange={(e) => onChange({ Title: e.target.value })}
+        />
+        <select
+          className="input select"
+          value={panel.Kind}
+          onChange={(e) =>
+            onChange({ Kind: Number(e.target.value) as PanelKind })
+          }
+        >
+          <option value={PanelKind.Graph}>График</option>
+          <option value={PanelKind.Table}>Последние значения</option>
+        </select>
+        <select
+          className="input select"
+          value={panel.Width}
+          title="Ширина"
+          onChange={(e) => onChange({ Width: Number(e.target.value) })}
+        >
+          {PANEL_WIDTHS.map((w) => (
+            <option key={w.value} value={w.value}>
+              {w.label}
+            </option>
+          ))}
+        </select>
+        <select
+          className="input select"
+          value={panel.Height}
+          title="Высота"
+          onChange={(e) => onChange({ Height: Number(e.target.value) })}
+        >
+          {PANEL_HEIGHTS.map((h) => (
+            <option key={h.value} value={h.value}>
+              {h.label}
+            </option>
+          ))}
+        </select>
+        <button
+          type="button"
+          className="icon-btn"
+          disabled={index === 0}
+          onClick={() => onMove(-1)}
+          title="Раньше"
+        >
+          ↑
+        </button>
+        <button
+          type="button"
+          className="icon-btn"
+          disabled={index === count - 1}
+          onClick={() => onMove(1)}
+          title="Позже"
+        >
+          ↓
+        </button>
+        <button
+          type="button"
+          className="icon-btn"
+          onClick={onRemove}
+          title="Удалить панель: сигналы останутся в наборе"
+        >
+          <IconTrash />
+        </button>
+      </div>
+
+      <div className="set-signals">
+        {panel.SignalCodes.length === 0 && (
+          <span className="set-signals-empty">
+            Перетащите сюда сигналы из списка набора слева
+          </span>
+        )}
+        {panel.SignalCodes.map((code) => (
+          <PanelSignal
+            key={code}
+            code={code}
+            byCode={byCode}
+            onDropBefore={(dropped) =>
+              dropped !== code && onDrop(dropped, code)
+            }
+            onUnplace={() => onUnplace(code)}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Сигнал на панели: тащится на другую панель или в список; сброс на него — вставка перед ним. */
+function PanelSignal({
+  code,
+  byCode,
+  onDropBefore,
+  onUnplace,
+}: {
+  code: number;
+  byCode: Map<number, Signal>;
+  onDropBefore: (code: number) => void;
+  onUnplace: () => void;
+}): ReactNode {
+  const { name, mnemo } = signalLabel(code, byCode);
+  const drop = useDropZone(onDropBefore);
+  return (
+    <span
+      className={`set-signal${drop.over ? " drop-before" : ""}`}
+      title={`${mnemo} — перетащите на другую панель или в список набора`}
+      draggable
+      onDragStart={(e) => startDrag(e, code)}
+      {...drop.props}
+      onDrop={(e) => {
+        e.stopPropagation();
+        drop.props.onDrop(e);
+      }}
+    >
+      {name}
+      <span className="mono">{mnemo}</span>
+      <button
+        type="button"
+        className="icon-btn"
+        aria-label="Снять с панели"
+        title="Снять с панели"
+        onClick={onUnplace}
+      >
+        <IconX size={12} />
+      </button>
+    </span>
+  );
+}
