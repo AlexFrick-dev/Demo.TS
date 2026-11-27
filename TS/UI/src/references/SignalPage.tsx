@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { EMPTY_UID, errorText } from '../api/client';
 import { grafanaApi, nodeOf, signalsDashboardUrl, type GrafanaSettings } from '../api/grafana';
 import { mnemoLevelApi, type MnemoLevel } from '../api/mnemoLevel';
@@ -19,9 +19,15 @@ export function SignalPage() {
   // Выбранный сервер OPC UA (ПЛК); null — все серверы.
   const [server, setServer] = useState<string | null>(null);
 
+  // Таблица строится по отложенным значениям: дерево откликается сразу, большой список рисуется в фоне под загрузчиком.
+  const shownNode = useDeferredValue(node);
+  const shownServer = useDeferredValue(server);
+  const pending = shownNode !== node || shownServer !== server;
+
   const filter = useCallback(
-    (x: Signal) => (!server || x.OpcServerUId === server) && (!node || x.MnemoCode.startsWith(node + LEVEL_SEPARATOR)),
-    [node, server],
+    (x: Signal) =>
+      (!shownServer || x.OpcServerUId === shownServer) && (!shownNode || x.MnemoCode.startsWith(shownNode + LEVEL_SEPARATOR)),
+    [shownNode, shownServer],
   );
 
   // Без адреса Grafana в настройках модуля ссылок нет
@@ -86,12 +92,18 @@ export function SignalPage() {
         sort={(a, b) => a.MnemoCode.localeCompare(b.MnemoCode)}
         filter={filter}
         placeholder={
-          node === undefined && (
+          pending ? (
+            <div className="empty">
+              <span className="spinner" />
+              <div>Загрузка сигналов…</div>
+            </div>
+          ) : (
+          shownNode === undefined && (
             <div className="empty">
               <div className="empty-title">Выберите узел дерева</div>
               <div>Или «Все сигналы», или найдите сигнал поиском.</div>
             </div>
-          )
+          ))
         }
         aside={(items) => (
           <SignalTree
