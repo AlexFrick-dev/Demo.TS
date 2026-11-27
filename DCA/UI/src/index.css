@@ -31,33 +31,35 @@
   --shadow: 0 1px 2px rgb(15 23 42 / 0.04), 0 4px 16px rgb(15 23 42 / 0.06);
   --shadow-lg: 0 12px 48px rgb(15 23 42 / 0.18);
   --ring: 0 0 0 3px rgb(234 88 12 / 0.25);
+  color-scheme: light;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #0b1120;
-    --surface: #111827;
-    --surface-2: #0f172a;
-    --border: #1f2a3c;
-    --text: #e5e7eb;
-    --text-2: #9ca3af;
-    --text-3: #6b7280;
+/* Тёмная тема — по атрибуту data-theme на <html>, ставит переключатель в сайдбаре. */
+:root[data-theme='dark'] {
+  color-scheme: dark;
 
-    --accent: #f97316;
-    --accent-hover: #fb923c;
-    --accent-soft: rgb(249 115 22 / 0.12);
+  --bg: #0b1120;
+  --surface: #111827;
+  --surface-2: #0f172a;
+  --border: #1f2a3c;
+  --text: #e5e7eb;
+  --text-2: #9ca3af;
+  --text-3: #6b7280;
 
-    --danger: #f87171;
-    --danger-soft: rgb(248 113 113 / 0.1);
-    --success: #4ade80;
-    --success-soft: rgb(74 222 128 / 0.1);
+  --accent: #f97316;
+  --accent-hover: #fb923c;
+  --accent-soft: rgb(249 115 22 / 0.12);
 
-    --side-bg: #070b14;
-    --side-active: #162033;
+  --danger: #f87171;
+  --danger-soft: rgb(248 113 113 / 0.1);
+  --success: #4ade80;
+  --success-soft: rgb(74 222 128 / 0.1);
 
-    --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 4px 16px rgb(0 0 0 / 0.25);
-    --shadow-lg: 0 12px 48px rgb(0 0 0 / 0.5);
-  }
+  --side-bg: #070b14;
+  --side-active: #162033;
+
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 4px 16px rgb(0 0 0 / 0.25);
+  --shadow-lg: 0 12px 48px rgb(0 0 0 / 0.5);
 }
 
 /* ---------- База ---------- */
@@ -196,10 +198,16 @@ h3 {
 }
 
 .sidebar-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
   margin-top: auto;
-  padding: 0 10px;
   font-size: 12px;
   color: var(--side-muted);
+}
+
+.sidebar-note {
+  padding: 0 10px;
 }
 
 .main {
@@ -938,13 +946,11 @@ h3 {
   overflow: hidden;
 }
 
-@media (prefers-color-scheme: dark) {
-  .plant {
-    --plant-bg: #070b14;
-    --plant-grid: rgb(148 163 184 / 0.06);
-    --plant-ink: #cbd5e1;
-    --plant-frame: #475569;
-  }
+:root[data-theme='dark'] .plant {
+  --plant-bg: #070b14;
+  --plant-grid: rgb(148 163 184 / 0.06);
+  --plant-ink: #cbd5e1;
+  --plant-frame: #475569;
 }
 
 .plant-svg {

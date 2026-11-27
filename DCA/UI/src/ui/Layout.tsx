@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
-import { IconCog, IconFactory, IconGauge, IconLayers, IconRuler, IconSigma } from './icons';
+import { IconCog, IconFactory, IconGauge, IconLayers, IconMoon, IconRuler, IconSigma, IconSun } from './icons';
+import { useTheme } from './theme';
 
 interface NavItem {
   /** Маршрут; null — экран ещё не сделан. */
@@ -44,6 +45,9 @@ function NavEntry({ item }: { item: NavItem }) {
 
 /** Каркас приложения: сайдбар и область страницы. */
 export function Layout() {
+  const { theme, toggle: toggleTheme } = useTheme();
+  const themeLabel = theme === 'dark' ? 'Светлая тема' : 'Тёмная тема';
+
   return (
     <div className="shell">
       <aside className="sidebar">
@@ -62,7 +66,13 @@ export function Layout() {
           ))}
         </nav>
 
-        <div className="sidebar-footer">Модель производства · dca</div>
+        <div className="sidebar-footer">
+          <button type="button" className="nav-item" onClick={toggleTheme} title={themeLabel}>
+            {theme === 'dark' ? <IconSun /> : <IconMoon />}
+            <span>{themeLabel}</span>
+          </button>
+          <div className="sidebar-note">Модель производства · dca</div>
+        </div>
       </aside>
 
       <main className="main">

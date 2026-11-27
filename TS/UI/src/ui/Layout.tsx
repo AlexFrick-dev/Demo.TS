@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
-import { IconActivity, IconPanel, IconServer, IconSigma } from './icons';
+import { IconActivity, IconMoon, IconPanel, IconServer, IconSigma, IconSun } from './icons';
+import { useTheme } from './theme';
 
 interface NavItem {
   /** Маршрут; null — экран ещё не сделан. */
@@ -52,6 +53,8 @@ function readCollapsed() {
 /** Каркас приложения: сайдбар и область страницы. Сайдбар сворачивается до иконок — место под рабочие таблицы. */
 export function Layout() {
   const [collapsed, setCollapsed] = useState(readCollapsed);
+  const { theme, toggle: toggleTheme } = useTheme();
+  const themeLabel = theme === 'dark' ? 'Светлая тема' : 'Тёмная тема';
 
   function toggle() {
     setCollapsed((c) => {
@@ -83,6 +86,10 @@ export function Layout() {
         </nav>
 
         <div className="sidebar-footer">
+          <button type="button" className="nav-item" onClick={toggleTheme} title={themeLabel}>
+            {theme === 'dark' ? <IconSun /> : <IconMoon />}
+            <span>{themeLabel}</span>
+          </button>
           <button type="button" className="nav-item" onClick={toggle} title={collapsed ? 'Показать панель' : 'Скрыть панель'}>
             <IconPanel />
             <span>Скрыть</span>
