@@ -21,6 +21,9 @@ namespace Promatis.Demo.MES.TS.TS.OpcUa
         private const string ApplicationName = "Promatis.Demo.MES.TS";
         private const string PkiRoot = "%LocalApplicationData%/Promatis/Demo.MES.TS/pki";
 
+        // Узлов в одном Browse/Read: ПЛК ограничивают размер запроса (MaxNodesPerBrowse, MaxNodesPerRead)
+        private const int BatchSize = 500;
+
         private static readonly object ConfigurationLock = new object();
         private static Task<ApplicationConfiguration> _configuration;
 
@@ -171,8 +174,69 @@ namespace Promatis.Demo.MES.TS.TS.OpcUa
                 return (IReadOnlyList<OpcUaFoundNode>)found;
             });
 
-        // Дети узла: иерархические ссылки вперёд, объекты и переменные; у переменных — тип и период узла одним чтением
+        // Дети узла: иерархические ссылки вперёд, объекты и переменные; у переменных — тип, период, описание и ранг пакетным чтением,
+        // у всех — есть ли свои дети. Переменная-структура или массив (DB, UDT, Array у Simatic) — контейнер, а не сигнал
         private static List<Branch> BrowseChildren(Session session, NodeId parent)
+        {
+            var children = BrowseReferences(session, parent)
+                .Select(x => new { Reference = x, Id = ExpandedNodeId.ToNodeId(x.NodeId, session.NamespaceUris) })
+                .Where(x => x.Id != null && x.Id.NamespaceIndex != 0)
+                .ToList();
+
+            var variables = children.Where(x => x.Reference.NodeClass == NodeClass.Variable).ToList();
+            var dataTypes = new Dictionary<NodeId, string>();
+            var intervals = new Dictionary<NodeId, double?>();
+            var descriptions = new Dictionary<NodeId, string>();
+            var scalars = new HashSet<NodeId>();
+            if (variables.Count > 0)
+            {
+                DataValueCollection results = ReadAttributes(session, variables.SelectMany(x => new[]
+                {
+                    new ReadValueId { NodeId = x.Id, AttributeId = Attributes.DataType },
+                    new ReadValueId { NodeId = x.Id, AttributeId = Attributes.MinimumSamplingInterval },
+                    new ReadValueId { NodeId = x.Id, AttributeId = Attributes.Description },
+                    new ReadValueId { NodeId = x.Id, AttributeId = Attributes.ValueRank },
+                }).ToList());
+                for (int i = 0; i < variables.Count; i++)
+                {
+                    dataTypes[variables[i].Id] = DataTypeName(results[4 * i]);
+                    intervals[variables[i].Id] = results[4 * i + 1].Value is double interval ? interval : (double?)null;
+                    descriptions[variables[i].Id] = results[4 * i + 2].Value is LocalizedText text && !string.IsNullOrWhiteSpace(text.Text)
+                        ? text.Text.Trim()
+                        : null;
+                    // Ранг не прочитан — считаем скаляром; -1 скаляр, -2 любой, -3 скаляр или вектор; 0 и больше — массив
+                    if (!(results[4 * i + 3].Value is int rank) || rank < 0)
+                        scalars.Add(variables[i].Id);
+                }
+            }
+
+            HashSet<NodeId> parents = WithChildren(session, children.Select(x => x.Id).ToList());
+
+            return children
+                .Select(x =>
+                {
+                    bool hasChildren = parents.Contains(x.Id);
+                    return new Branch
+                    {
+                        Id = x.Id,
+                        Node = new OpcUaNode
+                        {
+                            NodeId = NodeId.ToExpandedNodeId(x.Id, session.NamespaceUris).ToString(),
+                            BrowseName = x.Reference.BrowseName.Name,
+                            DisplayName = x.Reference.DisplayName.Text,
+                            IsVariable = x.Reference.NodeClass == NodeClass.Variable && scalars.Contains(x.Id) && !hasChildren,
+                            HasChildren = hasChildren,
+                            DataType = dataTypes.TryGetValue(x.Id, out string type) ? type : null,
+                            MinimumSamplingInterval = intervals.TryGetValue(x.Id, out double? interval) ? interval : null,
+                            Description = descriptions.TryGetValue(x.Id, out string description) ? description : null,
+                        },
+                    };
+                })
+                .ToList();
+        }
+
+        // Все иерархические ссылки вперёд на объекты и переменные этого сервера
+        private static ReferenceDescriptionCollection BrowseReferences(Session session, NodeId parent)
         {
             session.Browse(
                 null, null, parent, 0, BrowseDirection.Forward, ReferenceTypeIds.HierarchicalReferences, true,
@@ -183,51 +247,57 @@ namespace Promatis.Demo.MES.TS.TS.OpcUa
                 references.AddRange(next);
             }
 
-            var children = references
-                .Where(x => x.NodeId.ServerIndex == 0)
-                .Select(x => new { Reference = x, Id = ExpandedNodeId.ToNodeId(x.NodeId, session.NamespaceUris) })
-                .Where(x => x.Id != null && x.Id.NamespaceIndex != 0)
-                .ToList();
+            return new ReferenceDescriptionCollection(references.Where(x => x.NodeId.ServerIndex == 0));
+        }
 
-            var variables = children.Where(x => x.Reference.NodeClass == NodeClass.Variable).ToList();
-            var dataTypes = new Dictionary<NodeId, string>();
-            var intervals = new Dictionary<NodeId, double?>();
-            var descriptions = new Dictionary<NodeId, string>();
-            if (variables.Count > 0)
+        // Узлы, у которых есть дети вне пространства 0, кроме свойств (HasProperty: EURange и т. п.) — их можно раскрыть.
+        // Пакетный Browse порциями; продолжения не нужны — достаточно первой порции ссылок, точки продолжения освобождаются
+        private static HashSet<NodeId> WithChildren(Session session, IReadOnlyList<NodeId> nodes)
+        {
+            var result = new HashSet<NodeId>();
+            for (int offset = 0; offset < nodes.Count; offset += BatchSize)
             {
-                var nodesToRead = new ReadValueIdCollection(variables.SelectMany(x => new[]
+                List<NodeId> chunk = nodes.Skip(offset).Take(BatchSize).ToList();
+                var descriptions = new BrowseDescriptionCollection(chunk.Select(x => new BrowseDescription
                 {
-                    new ReadValueId { NodeId = x.Id, AttributeId = Attributes.DataType },
-                    new ReadValueId { NodeId = x.Id, AttributeId = Attributes.MinimumSamplingInterval },
-                    new ReadValueId { NodeId = x.Id, AttributeId = Attributes.Description },
+                    NodeId = x,
+                    BrowseDirection = BrowseDirection.Forward,
+                    ReferenceTypeId = ReferenceTypeIds.HierarchicalReferences,
+                    IncludeSubtypes = true,
+                    NodeClassMask = (uint)(NodeClass.Object | NodeClass.Variable),
+                    ResultMask = (uint)BrowseResultMask.ReferenceTypeId,
                 }));
-                session.Read(null, 0, TimestampsToReturn.Neither, nodesToRead, out DataValueCollection results, out _);
-                for (int i = 0; i < variables.Count; i++)
+                session.Browse(null, null, 0, descriptions, out BrowseResultCollection results, out _);
+
+                var points = new ByteStringCollection();
+                for (int i = 0; i < chunk.Count; i++)
                 {
-                    dataTypes[variables[i].Id] = DataTypeName(results[3 * i]);
-                    intervals[variables[i].Id] = results[3 * i + 1].Value is double interval ? interval : (double?)null;
-                    descriptions[variables[i].Id] = results[3 * i + 2].Value is LocalizedText text && !string.IsNullOrWhiteSpace(text.Text)
-                        ? text.Text.Trim()
-                        : null;
+                    if (results[i].ContinuationPoint != null && results[i].ContinuationPoint.Length > 0)
+                        points.Add(results[i].ContinuationPoint);
+                    if (results[i].References.Any(x => x.ReferenceTypeId != ReferenceTypeIds.HasProperty
+                        && x.NodeId.ServerIndex == 0 && (x.NodeId.NamespaceIndex != 0 || x.NodeId.NamespaceUri != null)))
+                        result.Add(chunk[i]);
                 }
+
+                if (points.Count > 0)
+                    session.BrowseNext(null, true, points, out _, out _);
             }
 
-            return children
-                .Select(x => new Branch
-                {
-                    Id = x.Id,
-                    Node = new OpcUaNode
-                    {
-                        NodeId = NodeId.ToExpandedNodeId(x.Id, session.NamespaceUris).ToString(),
-                        BrowseName = x.Reference.BrowseName.Name,
-                        DisplayName = x.Reference.DisplayName.Text,
-                        IsVariable = x.Reference.NodeClass == NodeClass.Variable,
-                        DataType = dataTypes.TryGetValue(x.Id, out string type) ? type : null,
-                        MinimumSamplingInterval = intervals.TryGetValue(x.Id, out double? interval) ? interval : null,
-                        Description = descriptions.TryGetValue(x.Id, out string description) ? description : null,
-                    },
-                })
-                .ToList();
+            return result;
+        }
+
+        // Пакетное чтение атрибутов порциями: у ПЛК ограничено число узлов в одном запросе
+        private static DataValueCollection ReadAttributes(Session session, IReadOnlyList<ReadValueId> nodes)
+        {
+            var result = new DataValueCollection();
+            for (int offset = 0; offset < nodes.Count; offset += BatchSize)
+            {
+                session.Read(null, 0, TimestampsToReturn.Neither, new ReadValueIdCollection(nodes.Skip(offset).Take(BatchSize)),
+                    out DataValueCollection results, out _);
+                result.AddRange(results);
+            }
+
+            return result;
         }
 
         // NodeId из ns=… или nsu=…; неизвестное серверу пространство имён — ошибка

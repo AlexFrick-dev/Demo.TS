@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.Runtime.Serialization;
 
 namespace Promatis.Demo.MES.TS.TS.Controllers
@@ -57,6 +57,12 @@ namespace Promatis.Demo.MES.TS.TS.Controllers
         /// </summary>
         [DataMember]
         public bool IsVariable { get; set; }
+
+        /// <summary>
+        /// Есть дети — узел можно раскрыть
+        /// </summary>
+        [DataMember]
+        public bool HasChildren { get; set; }
 
         /// <summary>
         /// Тип значения переменной

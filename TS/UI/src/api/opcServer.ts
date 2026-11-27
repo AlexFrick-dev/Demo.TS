@@ -27,6 +27,8 @@ export interface OpcNode {
   DisplayName: string;
   /** Переменная — можно выбрать сигналом. */
   IsVariable: boolean;
+  /** Есть дети — можно раскрыть (у Simatic и переменная-структура). */
+  HasChildren: boolean;
   DataType: string | null;
 }
 

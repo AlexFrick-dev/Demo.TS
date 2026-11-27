@@ -21,9 +21,15 @@
         public string DisplayName { get; set; }
 
         /// <summary>
-        /// Переменная — её можно выбрать сигналом; иначе объект или папка
+        /// Скалярная переменная без своих детей — её можно выбрать сигналом. Объект, папка,
+        /// переменная-структура или массив (DB, UDT, Array у Simatic) — нет
         /// </summary>
         public bool IsVariable { get; set; }
+
+        /// <summary>
+        /// Есть дети, кроме свойств, — узел можно раскрыть
+        /// </summary>
+        public bool HasChildren { get; set; }
 
         /// <summary>
         /// Тип значения переменной: <c>Double</c>, <c>Boolean</c>, …; у объекта пусто

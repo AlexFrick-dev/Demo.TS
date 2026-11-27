@@ -36,7 +36,7 @@ function onPath(nodeId: string, address: string | undefined) {
   return !!address && (address === nodeId || address.startsWith(nodeId + '.'));
 }
 
-/** Адресное пространство сервера с ленивым раскрытием; выбрать можно переменную. */
+/** Адресное пространство сервера с ленивым раскрытием; раскрыть можно узел с детьми (и переменную-структуру), выбрать — скалярную переменную. */
 export function NodeBrowser({ serverUId, selected, onPick, current, used, onActivate }: NodeBrowserProps) {
   const [children, setChildren] = useState<Map<string, Children>>(() => new Map());
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
@@ -129,12 +129,12 @@ export function NodeBrowser({ serverUId, selected, onPick, current, used, onActi
             className={`tree-node${cls}`}
             style={pad}
             title={n.NodeId}
-            onClick={() => (n.IsVariable ? onPick(n, nodePath) : toggle(n.NodeId))}
+            onClick={() => (n.IsVariable ? onPick(n, nodePath) : n.HasChildren && toggle(n.NodeId))}
             onDoubleClick={() => n.IsVariable && onActivate?.(n)}
           >
             <button
               type="button"
-              className={`tree-toggle${n.IsVariable ? ' hidden' : ''}${open ? ' open' : ''}`}
+              className={`tree-toggle${n.HasChildren ? '' : ' hidden'}${open ? ' open' : ''}`}
               onClick={(e) => {
                 e.stopPropagation();
                 toggle(n.NodeId);
@@ -169,7 +169,7 @@ export function NodeBrowser({ serverUId, selected, onPick, current, used, onActi
             )}
           </div>
           {n.IsVariable && <ReadingLine reading={readings.get(n.NodeId)} depth={depth} />}
-          {!n.IsVariable && open && render(n.NodeId, nodePath, depth + 1)}
+          {n.HasChildren && open && render(n.NodeId, nodePath, depth + 1)}
         </div>
       );
     });

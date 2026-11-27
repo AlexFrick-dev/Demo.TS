@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
@@ -77,6 +77,7 @@ namespace Promatis.Demo.MES.TS.TS.Controllers
                         BrowseName = x.BrowseName,
                         DisplayName = x.DisplayName,
                         IsVariable = x.IsVariable,
+                        HasChildren = x.HasChildren,
                         DataType = x.DataType,
                     }).ToList(),
                 };
