@@ -186,7 +186,9 @@ namespace Promatis.Demo.MES.TS.TS.Controllers
         private static JObject GraphPanel(SignalSetPanelDTO panel) => new JObject
         {
             ["type"] = "timeseries",
-            ["targets"] = new JArray(Target("time_series", $@"SELECT time_bucket_gapfill(($__interval_ms || ' ms')::interval, v.time) AS time,
+            ["targets"] = new JArray(Target("time_series", $@"-- locf тянул бы последнее значение в будущее, когда окно заходит за «сейчас»
+SELECT * FROM (
+SELECT time_bucket_gapfill(($__interval_ms || ' ms')::interval, v.time) AS time,
        p.name AS metric,
        locf(avg(v.value)) AS value
 FROM ts.signalvalue v
@@ -197,6 +199,8 @@ JOIN (SELECT s.code, s.name || ' · ' || s.mnemocode AS name
 WHERE $__timeFilter(v.time)
   AND coalesce(v.quality, 0) < 2
 GROUP BY 1, 2
+) g
+WHERE g.time <= now()
 ORDER BY 1")),
             ["options"] = new JObject
             {
