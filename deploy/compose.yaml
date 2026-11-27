@@ -57,6 +57,19 @@ services:
     ports:
       - "4841:4841"
 
+  # Песочница OPC UA — небольшое дерево для обкатки шаблонов сигналов; горелки печи появляются и пропадают
+  sandbox:
+    build: ../src/Demo.MES.TS.Sandbox
+    image: ts-stand-sandbox
+    container_name: ts-stand-sandbox
+    restart: unless-stopped
+    environment:
+      SANDBOX_HOST: sandbox
+      SANDBOX_PORT: 4842
+      SANDBOX_GROW_SECONDS: 60
+    ports:
+      - "4842:4842"
+
   telegraf:
     image: telegraf:1.40.2
     container_name: ts-stand-telegraf

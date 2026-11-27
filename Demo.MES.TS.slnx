@@ -1,5 +1,6 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/Demo.MES.TS.Sandbox/Demo.MES.TS.Sandbox.csproj" />
     <Project Path="src/Demo.MES.TS.Simulator/Demo.MES.TS.Simulator.csproj" />
   </Folder>
 </Solution>

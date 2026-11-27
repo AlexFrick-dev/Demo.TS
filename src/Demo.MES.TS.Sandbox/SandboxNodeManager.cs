@@ -1,0 +1,252 @@
+using Opc.Ua;
+using Opc.Ua.Server;
+
+namespace Demo.MES.TS.Sandbox;
+
+/// <summary>
+/// Адресное пространство песочницы — небольшое дерево разной формы для обкатки шаблонов сигналов.
+/// </summary>
+/// <remarks>
+/// NodeId — строковый путь через точку от папки Sandbox: <c>Sandbox.Line1.Furnace.Zone1.Burner1.Temp</c>.
+/// Горелки зон растут и убывают по таймеру (<see cref="Grow"/>, <see cref="Shrink"/>) — новые и пропавшие узлы.
+/// </remarks>
+public sealed class SandboxNodeManager : CustomNodeManager2
+{
+    public const string NamespaceUri = "urn:atissa:demo:ts:sandbox";
+
+    /// <summary>Горелок в зоне при старте и наибольшее число.</summary>
+    public const int MinBurners = 2, MaxBurners = 4;
+
+    const int Zones = 3;
+
+    readonly Dictionary<NodeId, Signal> signals = [];
+    readonly FolderState[] zones = new FolderState[Zones];
+    readonly int[] burners = new int[Zones];
+    readonly Random random = new(7);
+
+    public SandboxNodeManager(IServerInternal server, ApplicationConfiguration configuration)
+        : base(server, configuration, NamespaceUri)
+    {
+        SystemContext.NodeIdFactory = this;
+    }
+
+    public override NodeId New(ISystemContext context, NodeState node) => node.NodeId;
+
+    /// <summary>Переменных сейчас.</summary>
+    public int Count
+    {
+        get
+        {
+            lock (Lock)
+                return signals.Count;
+        }
+    }
+
+    public override void CreateAddressSpace(IDictionary<NodeId, IList<IReference>> externalReferences)
+    {
+        lock (Lock)
+        {
+            if (!externalReferences.TryGetValue(ObjectIds.ObjectsFolder, out var objects))
+                externalReferences[ObjectIds.ObjectsFolder] = objects = [];
+
+            var root = Folder(null, "Sandbox");
+            root.AddReference(ReferenceTypes.Organizes, true, ObjectIds.ObjectsFolder);
+            objects.Add(new NodeStateReference(ReferenceTypes.Organizes, false, root.NodeId));
+
+            // Line1 — глубокая иерархия: линия / агрегат / зона / горелка / сигнал
+            var line1 = Folder(root, "Line1");
+            var furnace = Folder(line1, "Furnace");
+            for (int z = 0; z < Zones; z++)
+            {
+                zones[z] = Folder(furnace, $"Zone{z + 1}");
+                Analog(zones[z], "Temp", 1000, 1150 + z * 40, 15, "°C");
+                Analog(zones[z], "Pressure", 1000, 2.5, 0.2, "mbar");
+                // Служебный — для проверки исключений шаблона
+                Variable(zones[z], "Temp_Diag", DataTypeIds.Int32, 10000, _ => 0);
+                for (int b = 0; b < MinBurners; b++)
+                    AddBurner(z);
+            }
+
+            Discrete(furnace, "DoorOpen", 500);
+
+            var mill = Folder(line1, "Mill");
+            for (int s = 1; s <= 4; s++)
+            {
+                var stand = Folder(mill, $"Stand{s:00}");
+                Analog(stand, "Speed", 100, 2 + s * 0.8, 0.05, "m/s");
+                Analog(stand, "Current", 500, 800 + s * 50, 30, "A");
+                Analog(stand, "Force", 500, 12 + s, 0.5, "MN");
+                Discrete(stand, "Running", 1000);
+            }
+
+            var status = Folder(line1, "Status");
+            Variable(status, "Mode", DataTypeIds.Int32, 10000, _ => 2);
+            Discrete(status, "Alarm", 1000);
+            // Период узла не сообщён (0) и нестандартный (2000) — проверка «период из узла»
+            Analog(status, "Ambient", 0, 22, 1, "°C");
+            Analog(status, "Humidity", 2000, 45, 3, "%");
+
+            // Line2 — плоская иерархия: номер стана зашит в имя экземпляра, как у ПЛК
+            var line2 = Folder(root, "Line2");
+            for (int s = 1; s <= 2; s++)
+            {
+                var stand = Folder(line2, $"Mill_Stand{s:00}");
+                Analog(stand, "Speed", 100, 3 + s, 0.05, "m/s");
+                Analog(stand, "Current", 500, 700 + s * 40, 25, "A");
+                // Строка — шаблон с фильтром числовых типов её не возьмёт
+                Variable(stand, "Profile", DataTypeIds.String, 10000, _ => "flat");
+            }
+
+            AddPredefinedNode(SystemContext, root);
+        }
+    }
+
+    /// <summary>Добавляет горелку в зону с наименьшим их числом; все зоны полны — false.</summary>
+    public string? Grow()
+    {
+        lock (Lock)
+        {
+            int z = Array.IndexOf(burners, burners.Min());
+            if (burners[z] >= MaxBurners)
+                return null;
+
+            var burner = AddBurner(z);
+            AddPredefinedNode(SystemContext, burner);
+            return burner.NodeId.Identifier.ToString();
+        }
+    }
+
+    /// <summary>Убирает последнюю горелку из зоны с наибольшим их числом; все зоны на минимуме — false.</summary>
+    public string? Shrink()
+    {
+        lock (Lock)
+        {
+            int z = Array.IndexOf(burners, burners.Max());
+            if (burners[z] <= MinBurners)
+                return null;
+
+            var id = new NodeId($"{zones[z].NodeId.Identifier}.Burner{burners[z]}", NamespaceIndex);
+            if (Find(id) is not FolderState burner)
+                return null;
+
+            foreach (var child in Children(burner))
+                signals.Remove(child.NodeId);
+            zones[z].RemoveChild(burner);
+            DeleteNode(SystemContext, id);
+            burners[z]--;
+            return id.Identifier.ToString();
+        }
+    }
+
+    /// <summary>Записывает значения переменных, у которых подошёл период.</summary>
+    public void Update(DateTime now)
+    {
+        lock (Lock)
+        {
+            foreach (var s in signals.Values)
+            {
+                if (now < s.Next)
+                    continue;
+
+                s.Next = now.AddMilliseconds(s.Period > 0 ? s.Period : 1000);
+                s.Variable.Value = s.Value(now);
+                s.Variable.Timestamp = now;
+                s.Variable.ClearChangeMasks(SystemContext, false);
+            }
+        }
+    }
+
+    FolderState AddBurner(int z)
+    {
+        int n = ++burners[z];
+        var burner = Folder(zones[z], $"Burner{n}");
+        Analog(burner, "Temp", 1000, 1250 + n * 5, 20, "°C");
+        Analog(burner, "GasFlow", 500, 80 + n * 3, 4, "m3/h");
+        Discrete(burner, "Flame", 500);
+        return burner;
+    }
+
+    static IEnumerable<BaseInstanceState> Children(NodeState node)
+    {
+        var list = new List<BaseInstanceState>();
+        node.GetChildren(null, list);
+        return list;
+    }
+
+    FolderState Folder(FolderState? parent, string name)
+    {
+        string path = parent is null ? name : $"{parent.NodeId.Identifier}.{name}";
+        var folder = new FolderState(parent)
+        {
+            SymbolicName = name,
+            ReferenceTypeId = ReferenceTypes.Organizes,
+            TypeDefinitionId = ObjectTypeIds.FolderType,
+            NodeId = new NodeId(path, NamespaceIndex),
+            BrowseName = new QualifiedName(name, NamespaceIndex),
+            DisplayName = name,
+            EventNotifier = EventNotifiers.None,
+        };
+        parent?.AddChild(folder);
+        return folder;
+    }
+
+    void Analog(FolderState parent, string name, int period, double nominal, double noise, string unit)
+    {
+        double phase = random.NextDouble() * Math.PI * 2;
+        var variable = Variable(parent, name, DataTypeIds.Double, period,
+            t => Math.Round(nominal + noise * Math.Sin(t.TimeOfDay.TotalSeconds / 20 + phase) + noise * 0.3 * (Random.Shared.NextDouble() - 0.5), 3));
+        variable.AddChild(new PropertyState<EUInformation>(variable)
+        {
+            SymbolicName = BrowseNames.EngineeringUnits,
+            ReferenceTypeId = ReferenceTypeIds.HasProperty,
+            TypeDefinitionId = VariableTypeIds.PropertyType,
+            NodeId = new NodeId(variable.NodeId.Identifier + "." + BrowseNames.EngineeringUnits, NamespaceIndex),
+            BrowseName = BrowseNames.EngineeringUnits,
+            DisplayName = BrowseNames.EngineeringUnits,
+            DataType = DataTypeIds.EUInformation,
+            ValueRank = ValueRanks.Scalar,
+            AccessLevel = AccessLevels.CurrentRead,
+            UserAccessLevel = AccessLevels.CurrentRead,
+            Value = new EUInformation(unit, NamespaceUri),
+        });
+    }
+
+    void Discrete(FolderState parent, string name, int period)
+    {
+        double phase = random.NextDouble() * 60;
+        Variable(parent, name, DataTypeIds.Boolean, period, t => (t.TimeOfDay.TotalSeconds + phase) % 60 < 45);
+    }
+
+    BaseDataVariableState Variable(FolderState parent, string name, NodeId dataType, int period, Func<DateTime, object> value)
+    {
+        var now = DateTime.UtcNow;
+        var variable = new BaseDataVariableState(parent)
+        {
+            SymbolicName = name,
+            ReferenceTypeId = ReferenceTypes.Organizes,
+            TypeDefinitionId = VariableTypeIds.BaseDataVariableType,
+            NodeId = new NodeId($"{parent.NodeId.Identifier}.{name}", NamespaceIndex),
+            BrowseName = new QualifiedName(name, NamespaceIndex),
+            DisplayName = name,
+            DataType = dataType,
+            ValueRank = ValueRanks.Scalar,
+            AccessLevel = AccessLevels.CurrentRead,
+            UserAccessLevel = AccessLevels.CurrentRead,
+            MinimumSamplingInterval = period,
+            Value = value(now),
+            StatusCode = StatusCodes.Good,
+            Timestamp = now,
+        };
+        parent.AddChild(variable);
+        signals[variable.NodeId] = new Signal(variable, period, value);
+        return variable;
+    }
+
+    sealed class Signal(BaseDataVariableState variable, int period, Func<DateTime, object> value)
+    {
+        public BaseDataVariableState Variable { get; } = variable;
+        public int Period { get; } = period;
+        public Func<DateTime, object> Value { get; } = value;
+        public DateTime Next { get; set; }
+    }
+}

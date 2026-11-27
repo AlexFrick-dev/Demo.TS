@@ -19,6 +19,7 @@ docker compose -f deploy/compose.yaml up -d --build
 | `ts-db` | `ts-stand-ts-db` | 5434 | TimescaleDB на PostgreSQL 17, база и схема `ts` |
 | `dca-db` | `ts-stand-dca-db` | 5433 | PostgreSQL 17.11, база и схема `dca` |
 | `simulator` | `ts-stand-simulator` | 4841 | симулятор OPC UA, образ из `src/Demo.MES.TS.Simulator/Dockerfile` |
+| `sandbox` | `ts-stand-sandbox` | 4842 | песочница OPC UA для шаблонов сигналов, образ из `src/Demo.MES.TS.Sandbox/Dockerfile`; endpoint `opc.tcp://sandbox:4842` |
 | `telegraf` | `ts-stand-telegraf` | — | Telegraf 1.40.2, пишет ряды в `ts.signalvalue` |
 | `rabbitmq` | `ts-stand-rabbitmq` | 5672, 15672 | RabbitMQ 4.1 с консолью управления, шина модулей DCA и TS |
 | `grafana` | `ts-stand-grafana` | 3001 | Grafana 13.0.2, дашборд «Ряды сигналов» |
