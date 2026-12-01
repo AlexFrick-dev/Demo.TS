@@ -119,7 +119,7 @@ public sealed class TelegrafInputs(IServiceScopeFactory scopes, IConfiguration c
             .AppendLine($"# {server.Name}, {period} мс, часть {part}")
             .AppendLine("[[inputs.opcua_listener]]")
             // Недоступный сервер не роняет агент: вход переподключается, остальные собирают
-            .AppendLine("  startup_error_behavior = \"retry\"")
+            .AppendLine("  connect_fail_behavior = \"retry\"")
             .AppendLine($"  endpoint = {Quote(server.Endpoint)}")
             .AppendLine($"  subscription_interval = \"{publishing}ms\"")
             .AppendLine("  security_policy = \"None\"")
