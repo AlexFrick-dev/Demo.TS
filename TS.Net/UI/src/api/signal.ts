@@ -1,4 +1,4 @@
-import { post, referenceApi } from './client';
+import { post, referenceApi, type SavingResult } from './client';
 
 export interface SignalStateMapping {
   Code: number | null;
@@ -39,8 +39,13 @@ export interface OpcTagCheck {
   ElapsedMs: number;
 }
 
+const signalReferenceApi = referenceApi<Signal>('Signal');
+
 export const signalApi = {
-  ...referenceApi<Signal>('Signal'),
+  ...signalReferenceApi,
+  save: (dto: Signal) => signalReferenceApi.save({ ...dto, StateMappings: undefined }),
+  saveStates: (uid: string, states: SignalStateMapping[]) =>
+    post<SavingResult>('Signal', 'SaveStates', { UId: uid, StateMappings: states }),
   /** Читает значение узла по серверу и адресу из формы — сохранять сигнал не нужно. */
   checkTag: (dto: Signal) => post<OpcTagCheck>('Signal', 'CheckTag', dto),
 };

@@ -275,6 +275,8 @@ public class SignalDto
     public SignalStateMapping[]? StateMappings { get; set; }
 }
 
+public sealed record SaveSignalStatesDto(Guid UId, SignalStateMapping[] StateMappings);
+
 public class OpcTagCheckDto
 {
     public bool IsSuccess { get; set; }
@@ -297,8 +299,26 @@ public class OpcTagCheckDto
 /// </summary>
 /// <remarks>Изменение сигнала перезаписывает входы Telegraf и дашборды наборов: имена сигналов — в заголовках панелей.</remarks>
 [RefreshStand(StandOutput.All)]
-public class SignalController(TsDbContext db, OpcUaClients clients) : ReferenceController<Signal, SignalDto>(db)
+public class SignalController(TsDbContext db, OpcUaClients clients, StandOutputs stand) : ReferenceController<Signal, SignalDto>(db)
 {
+    [HttpPost]
+    public async Task<SavingResult> SaveStates(SaveSignalStatesDto dto, CancellationToken cancellationToken)
+    {
+        var result = SavingResult.Valid();
+        ValidateStateMappings(dto.StateMappings, result);
+        if (!result.IsSuccess)
+            return result;
+
+        var signal = await Set.FindAsync([dto.UId], cancellationToken);
+        if (signal == null)
+            return SavingResult.Fail("Сигнал не найден");
+
+        signal.StateMappingsJson = SignalStateMapping.Write(dto.StateMappings);
+        await Db.SaveChangesAsync(cancellationToken);
+        await stand.RefreshAsync(StandOutput.Dashboards);
+        return SavingResult.Saved(signal.Id);
+    }
+
     /// <summary>
     /// Читает значение узла по адресу из формы — сохранять сигнал не нужно.
     /// </summary>
@@ -373,13 +393,7 @@ public class SignalController(TsDbContext db, OpcUaClients clients) : ReferenceC
             result.AddError(nameof(dto.Period), $"Период — одно из значений: {string.Join(", ", SignalPeriods.All)} мс");
 
         if (dto.StateMappings is { } mappings)
-        {
-            if (mappings.Any(m => m == null || string.IsNullOrWhiteSpace(m.Label) || m.Color == null
-                || !System.Text.RegularExpressions.Regex.IsMatch(m.Color, @"\A#[0-9a-fA-F]{6}\z")))
-                result.AddError(nameof(dto.StateMappings), "Для каждого состояния укажи подпись и цвет.");
-            else if (mappings.DistinctBy(m => m.Code).Count() != mappings.Length)
-                result.AddError(nameof(dto.StateMappings), "Коды состояний должны быть уникальными.");
-        }
+            ValidateStateMappings(mappings, result);
 
         if (dto.OpcServerUId == Guid.Empty || !await Db.OpcServers.AnyAsync(x => x.Id == dto.OpcServerUId, cancellationToken))
             result.AddError(nameof(dto.OpcServerUId), "Сервер обязателен");
@@ -434,6 +448,15 @@ public class SignalController(TsDbContext db, OpcUaClients clients) : ReferenceC
 
     protected override Task BeforeSaveAsync(Signal entity, CancellationToken cancellationToken)
         => MnemoLevels.EnsureAsync(Db, [entity.MnemoCode!], cancellationToken: cancellationToken);
+
+    private static void ValidateStateMappings(SignalStateMapping[]? mappings, SavingResult result)
+    {
+        if (mappings == null || mappings.Any(m => m == null || string.IsNullOrWhiteSpace(m.Label) || m.Color == null
+            || !System.Text.RegularExpressions.Regex.IsMatch(m.Color, @"\A#[0-9a-fA-F]{6}\z")))
+            result.AddError(nameof(SignalDto.StateMappings), "Для каждого состояния укажи подпись и цвет.");
+        else if (mappings.DistinctBy(m => m.Code).Count() != mappings.Length)
+            result.AddError(nameof(SignalDto.StateMappings), "Коды состояний должны быть уникальными.");
+    }
 
     private static string NameOf(SignalDto dto) => string.IsNullOrWhiteSpace(dto.Name) ? dto.MnemoCode!.Trim() : dto.Name.Trim();
 }

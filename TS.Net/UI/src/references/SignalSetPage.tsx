@@ -31,6 +31,7 @@ import { PageHeader } from "../ui/Layout";
 import { Field } from "../ui/Modal";
 import { useToast } from "../ui/toast";
 import { SignalPicker } from "./SignalPicker";
+import { SignalStatesModal } from "./SignalStatesModal";
 
 /** Тип данных перетаскивания: ключ ряда сигнала. */
 const DRAG_TYPE = "application/x-ts-signal";
@@ -149,6 +150,7 @@ export function SignalSetPage() {
 
   const [sets, setSets] = useState<SignalSet[] | null>(null);
   const [signals, setSignals] = useState<Signal[]>([]);
+  const [statesSignal, setStatesSignal] = useState<Signal | null>(null);
   // Без адреса Grafana в настройках модуля ссылок нет
   const [grafana, setGrafana] = useState<GrafanaSettings | null>(null);
 
@@ -533,11 +535,16 @@ export function SignalSetPage() {
                 </div>
                 <div className="card-toolbar"><span className="count">Сигналы</span></div>
                 <table className="table set-panel-signals-table">
-                  <thead><tr><th>Название</th><th>Мнемокод</th><th className="shrink">Действия</th></tr></thead>
+                  <thead><tr><th>Название</th><th>Мнемокод</th>
+                    {draft.Panels[active].Kind === PanelKind.StateTimeline && <th className="shrink">Состояния</th>}
+                    <th className="shrink">Действия</th></tr></thead>
                   <tbody>
-                    {draft.Panels[active].SignalCodes.length === 0 && <tr><td colSpan={3} className="set-signals-empty">Перетащите сюда сигналы из списка набора слева</td></tr>}
+                    {draft.Panels[active].SignalCodes.length === 0 && <tr><td
+                      colSpan={draft.Panels[active].Kind === PanelKind.StateTimeline ? 4 : 3}
+                      className="set-signals-empty">Перетащите сюда сигналы из списка набора слева</td></tr>}
                     {draft.Panels[active].SignalCodes.map((code) => (
                       <PanelSignal key={code} code={code} byCode={byCode}
+                        onEditStates={draft.Panels[active].Kind === PanelKind.StateTimeline ? setStatesSignal : undefined}
                         onDropBefore={(dropped) => dropped !== code && moveSignal(dropped, active, code)}
                         onUnplace={() => moveSignal(code, null)} />
                     ))}
@@ -565,6 +572,19 @@ export function SignalSetPage() {
           />
         )}
       </div>
+      {statesSignal && (
+        <SignalStatesModal
+          signal={statesSignal}
+          onClose={() => setStatesSignal(null)}
+          onSaved={(states) => {
+            setSignals((current) => current.map((signal) =>
+              signal.UId === statesSignal.UId ? { ...signal, StateMappings: states } : signal,
+            ));
+            setStatesSignal(null);
+            toast.success("Состояния сохранены");
+          }}
+        />
+      )}
     </>
   );
 }
@@ -861,15 +881,19 @@ function PreviewPanel({
 function PanelSignal({
   code,
   byCode,
+  onEditStates,
   onDropBefore,
   onUnplace,
 }: {
   code: number;
   byCode: Map<number, Signal>;
+  onEditStates?: (signal: Signal) => void;
   onDropBefore: (code: number) => void;
   onUnplace: () => void;
 }): ReactNode {
   const { name, mnemo } = signalLabel(code, byCode);
+  const signal = byCode.get(code);
+  const stateCount = signal?.StateMappings?.length ?? 0;
   const drop = useDropZone(onDropBefore);
   return (
     <tr
@@ -885,6 +909,13 @@ function PanelSignal({
     >
       <td>{name}</td>
       <td className="mono">{mnemo}</td>
+      {onEditStates && (
+        <td className="shrink">
+          {signal && <button type="button" className="btn" onClick={() => onEditStates(signal)}>
+            {stateCount ? `Настроить (${stateCount})` : "Настроить"}
+          </button>}
+        </td>
+      )}
       <td className="shrink"><button
         type="button"
         className="icon-btn"
