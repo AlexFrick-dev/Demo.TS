@@ -15,6 +15,7 @@ import {
   PANEL_HEIGHTS,
   PANEL_WIDTHS,
   PanelKind,
+  panelKindLabels,
   signalSetApi,
   type SignalSet,
   type SignalSetPanel,
@@ -692,7 +693,7 @@ function PreviewPanel({
       <span className="set-preview-num">{index + 1}</span>
       <span className="set-preview-title">{panelTitle(panel, byCode)}</span>
       <span className="set-preview-kind">
-        {panel.Kind === PanelKind.Table ? "таблица" : "график"}
+        {panelKindLabels[panel.Kind]}
       </span>
     </button>
   );
@@ -751,8 +752,9 @@ function PanelEditor({
             onChange({ Kind: Number(e.target.value) as PanelKind })
           }
         >
-          <option value={PanelKind.Graph}>График</option>
-          <option value={PanelKind.Table}>Последние значения</option>
+          {Object.entries(panelKindLabels).map(([kind, label]) => (
+            <option key={kind} value={kind}>{label}</option>
+          ))}
         </select>
         <select
           className="input select"

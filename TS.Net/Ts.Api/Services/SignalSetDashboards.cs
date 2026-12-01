@@ -58,17 +58,19 @@ public sealed class SignalSetDashboards(
         try
         {
             List<SignalSetDto> sets;
-            Dictionary<long, string> names;
+            Dictionary<long, SignalInfo> signals;
             using (IServiceScope scope = scopes.CreateScope())
             {
                 var db = scope.ServiceProvider.GetRequiredService<TsDbContext>();
                 sets = await SignalSetController.LoadAsync(db, cancellationToken);
                 List<long?> codes = sets.SelectMany(x => x.Panels).SelectMany(x => x.SignalCodes).Distinct().Select(x => (long?)x).ToList();
-                names = codes.Count == 0
+                signals = codes.Count == 0
                     ? []
                     : await db.Signals.AsNoTracking()
                         .Where(x => codes.Contains(x.Code))
-                        .ToDictionaryAsync(x => x.Code!.Value, x => x.Name, cancellationToken);
+                        .Select(x => new { x.Code, x.Name, x.MnemoCode, x.StateMappingsJson })
+                        .ToDictionaryAsync(x => x.Code!.Value, x => new SignalInfo(x.Name, x.MnemoCode,
+                            SignalStateMapping.Read(x.StateMappingsJson)), cancellationToken);
             }
 
             Directory.CreateDirectory(dir);
@@ -76,7 +78,7 @@ public sealed class SignalSetDashboards(
             foreach (SignalSetDto set in sets)
             {
                 string path = Path.Combine(dir, set.DashboardUid + ".json");
-                string content = Build(set, names).ToJsonString(JsonOptions);
+                string content = Build(set, signals).ToJsonString(JsonOptions);
                 written.Add(path);
                 // Неизменный файл не трогаем: Grafana поднимает версию дашборда на каждую перезапись
                 if (File.Exists(path) && await File.ReadAllTextAsync(path, Encoding.UTF8, cancellationToken) == content)
@@ -129,7 +131,7 @@ public sealed class SignalSetDashboards(
     /// <summary>
     /// JSON дашборда набора.
     /// </summary>
-    public static JsonObject Build(SignalSetDto set, IReadOnlyDictionary<long, string> names)
+    private static JsonObject Build(SignalSetDto set, IReadOnlyDictionary<long, SignalInfo> signals)
     {
         var panels = new JsonArray();
         int x = 0, y = 0, rowHeight = 0, id = 1;
@@ -144,9 +146,17 @@ public sealed class SignalSetDashboards(
                 rowHeight = 0;
             }
 
-            JsonObject json = panel.Kind == SignalSetPanelKind.Table ? TablePanel(panel) : GraphPanel(panel);
+            JsonObject json = panel.Kind switch
+            {
+                SignalSetPanelKind.Table => TablePanel(panel),
+                SignalSetPanelKind.Stat => IndicatorPanel(panel, "stat"),
+                SignalSetPanelKind.Gauge => IndicatorPanel(panel, "gauge"),
+                SignalSetPanelKind.BarGauge => IndicatorPanel(panel, "bargauge"),
+                SignalSetPanelKind.StateTimeline => StateTimelinePanel(panel, signals),
+                _ => GraphPanel(panel),
+            };
             json["id"] = id++;
-            json["title"] = TitleOf(panel, names);
+            json["title"] = TitleOf(panel, signals);
             json["datasource"] = DatasourceRef();
             json["gridPos"] = new JsonObject { ["x"] = x, ["y"] = y, ["w"] = width, ["h"] = panel.Height };
             panels.Add(json);
@@ -171,7 +181,9 @@ public sealed class SignalSetDashboards(
         };
     }
 
-    private static string TitleOf(SignalSetPanelDto panel, IReadOnlyDictionary<long, string> names)
+    private sealed record SignalInfo(string Name, string? MnemoCode, SignalStateMapping[] Mappings);
+
+    private static string TitleOf(SignalSetPanelDto panel, IReadOnlyDictionary<long, SignalInfo> signals)
     {
         if (!string.IsNullOrWhiteSpace(panel.Title))
             return panel.Title;
@@ -179,7 +191,7 @@ public sealed class SignalSetDashboards(
             return "Нет сигналов";
         if (panel.SignalCodes.Count > TitleSignals)
             return $"{panel.SignalCodes.Count} сигналов";
-        return string.Join(", ", panel.SignalCodes.Select(c => names.TryGetValue(c, out string? name) ? name : c.ToString()));
+        return string.Join(", ", panel.SignalCodes.Select(c => signals.TryGetValue(c, out var signal) ? signal.Name : c.ToString()));
     }
 
     private static JsonObject GraphPanel(SignalSetPanelDto panel) => new()
@@ -225,6 +237,77 @@ public sealed class SignalSetDashboards(
             ["overrides"] = new JsonArray(),
         },
     };
+
+    private static JsonObject IndicatorPanel(SignalSetPanelDto panel, string type) => new()
+    {
+        ["type"] = type,
+        ["targets"] = new JsonArray(Target("time_series", $"""
+            SELECT $__timeTo()::timestamptz AS time,
+                   s.name || ' · ' || s.mnemocode AS metric, v.value
+            FROM ts.signalsetitem i
+            JOIN ts.signal s ON s.id = i.signal_id
+            LEFT JOIN LATERAL (
+                SELECT value FROM ts.signalvalue
+                WHERE signal = s.code AND $__timeFilter(time) AND coalesce(quality, 0) < 2
+                ORDER BY time DESC LIMIT 1
+            ) v ON true
+            WHERE i.panel_id = '{panel.UId}'
+            ORDER BY i.position
+            """)),
+    };
+
+    private static JsonObject StateTimelinePanel(SignalSetPanelDto panel, IReadOnlyDictionary<long, SignalInfo> signals) => new()
+    {
+        ["type"] = "state-timeline",
+        ["targets"] = new JsonArray(Target("time_series", $"""
+            SELECT v.time, s.name || ' · ' || s.mnemocode AS metric,
+                   CASE WHEN coalesce(v.quality, 0) < 2 THEN v.value END AS value
+            FROM ts.signalsetitem i
+            JOIN ts.signal s ON s.id = i.signal_id
+            CROSS JOIN LATERAL (
+                SELECT time, value, quality FROM ts.signalvalue
+                WHERE signal = s.code AND $__timeFilter(time)
+                UNION ALL
+                SELECT $__timeFrom()::timestamptz, prior.value, prior.quality
+                FROM (
+                    SELECT time, value, quality FROM ts.signalvalue
+                    WHERE signal = s.code AND time <= $__timeFrom()
+                    ORDER BY time DESC LIMIT 1
+                ) prior WHERE prior.time < $__timeFrom()
+            ) v
+            WHERE i.panel_id = '{panel.UId}'
+            ORDER BY v.time, i.position
+            """)),
+        ["options"] = new JsonObject
+        {
+            ["mergeValues"] = true,
+            ["legend"] = new JsonObject { ["showLegend"] = false },
+        },
+        ["fieldConfig"] = new JsonObject
+        {
+            ["defaults"] = new JsonObject { ["custom"] = new JsonObject { ["axisPlacement"] = "hidden" } },
+            ["overrides"] = StateOverrides(panel, signals),
+        },
+    };
+
+    private static JsonArray StateOverrides(SignalSetPanelDto panel, IReadOnlyDictionary<long, SignalInfo> signals)
+    {
+        var overrides = new JsonArray();
+        foreach (long code in panel.SignalCodes)
+        {
+            if (!signals.TryGetValue(code, out var signal) || signal.Mappings.Length == 0)
+                continue;
+
+            var options = new JsonObject();
+            foreach (var mapping in signal.Mappings)
+                options[mapping.Code.ToString(System.Globalization.CultureInfo.InvariantCulture)] =
+                    new JsonObject { ["text"] = mapping.Label, ["color"] = mapping.Color };
+
+            var mappings = new JsonArray(new JsonObject { ["type"] = "value", ["options"] = options });
+            overrides.Add(Override($"{signal.Name} · {signal.MnemoCode}", "mappings", mappings));
+        }
+        return overrides;
+    }
 
     private static JsonObject TablePanel(SignalSetPanelDto panel) => new()
     {

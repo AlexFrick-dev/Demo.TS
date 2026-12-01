@@ -1,8 +1,17 @@
 import { get, post, type OperationResult, type SavingResult } from "./client";
 
 /** Вид панели набора (SignalSetPanelKind). */
-export const PanelKind = { Graph: 1, Table: 2 } as const;
+export const PanelKind = { Graph: 1, Table: 2, Stat: 3, Gauge: 4, BarGauge: 5, StateTimeline: 6 } as const;
 export type PanelKind = (typeof PanelKind)[keyof typeof PanelKind];
+
+export const panelKindLabels: Record<PanelKind, string> = {
+  [PanelKind.Graph]: "График",
+  [PanelKind.Table]: "Последние значения",
+  [PanelKind.Stat]: "Показатель",
+  [PanelKind.Gauge]: "Круговая шкала",
+  [PanelKind.BarGauge]: "Полосовая шкала",
+  [PanelKind.StateTimeline]: "Лента состояний",
+};
 
 /** Панель набора (SignalSetPanelDTO): ширина и высота — в клетках сетки Grafana. */
 export interface SignalSetPanel {

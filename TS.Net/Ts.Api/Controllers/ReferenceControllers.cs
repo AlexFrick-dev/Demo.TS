@@ -232,6 +232,16 @@ public class MnemoLevelController(TsDbContext db) : ReferenceController<MnemoLev
     }
 }
 
+public sealed record SignalStateMapping(int Code, string Label, string Color)
+{
+    public static SignalStateMapping[] Read(string? json) => json == null ? [] :
+        System.Text.Json.JsonSerializer.Deserialize<SignalStateMapping[]>(json)!;
+
+    public static string? Write(SignalStateMapping[]? mappings) => mappings is { Length: > 0 }
+        ? System.Text.Json.JsonSerializer.Serialize(mappings)
+        : null;
+}
+
 public class SignalDto
 {
     public Guid UId { get; set; }
@@ -262,6 +272,7 @@ public class SignalDto
     public Guid? TemplateUId { get; set; }
 
     public string? TemplateName { get; set; }
+    public SignalStateMapping[]? StateMappings { get; set; }
 }
 
 public class OpcTagCheckDto
@@ -336,6 +347,7 @@ public class SignalController(TsDbContext db, OpcUaClients clients) : ReferenceC
             Period = x.Period,
             TemplateUId = x.TemplateId,
             TemplateName = x.Template == null ? null : x.Template.Name,
+            StateMappings = SignalStateMapping.Read(x.StateMappingsJson),
         });
 
     protected override Guid UIdOf(SignalDto dto) => dto.UId;
@@ -359,6 +371,15 @@ public class SignalController(TsDbContext db, OpcUaClients clients) : ReferenceC
 
         if (!SignalPeriods.All.Contains(dto.Period))
             result.AddError(nameof(dto.Period), $"Период — одно из значений: {string.Join(", ", SignalPeriods.All)} мс");
+
+        if (dto.StateMappings is { } mappings)
+        {
+            if (mappings.Any(m => m == null || string.IsNullOrWhiteSpace(m.Label) || m.Color == null
+                || !System.Text.RegularExpressions.Regex.IsMatch(m.Color, @"\A#[0-9a-fA-F]{6}\z")))
+                result.AddError(nameof(dto.StateMappings), "Для каждого состояния укажи подпись и цвет.");
+            else if (mappings.DistinctBy(m => m.Code).Count() != mappings.Length)
+                result.AddError(nameof(dto.StateMappings), "Коды состояний должны быть уникальными.");
+        }
 
         if (dto.OpcServerUId == Guid.Empty || !await Db.OpcServers.AnyAsync(x => x.Id == dto.OpcServerUId, cancellationToken))
             result.AddError(nameof(dto.OpcServerUId), "Сервер обязателен");
@@ -386,6 +407,7 @@ public class SignalController(TsDbContext db, OpcUaClients clients) : ReferenceC
             OpcServerId = dto.OpcServerUId,
             Address = dto.Address!.Trim(),
             Period = dto.Period,
+            StateMappingsJson = SignalStateMapping.Write(dto.StateMappings),
         };
     }
 
@@ -405,6 +427,8 @@ public class SignalController(TsDbContext db, OpcUaClients clients) : ReferenceC
         entity.OpcServerId = dto.OpcServerUId;
         entity.Address = address;
         entity.Period = dto.Period;
+        if (dto.StateMappings != null)
+            entity.StateMappingsJson = SignalStateMapping.Write(dto.StateMappings);
         return Task.CompletedTask;
     }
 

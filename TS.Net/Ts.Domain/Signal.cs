@@ -11,6 +11,8 @@ public class Signal : Reference
 
     public string Address { get; set; } = "";
 
+    public string? StateMappingsJson { get; set; }
+
     /// <summary>
     /// Период опроса, мс.
     /// </summary>

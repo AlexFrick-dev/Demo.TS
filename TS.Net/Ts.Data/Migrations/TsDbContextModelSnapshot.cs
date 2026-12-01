@@ -269,6 +269,10 @@ namespace Ts.Data.Migrations
                         .HasColumnType("character varying(50)")
                         .HasColumnName("shortname");
 
+                    b.Property<string>("StateMappingsJson")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("state_mappings");
+
                     b.Property<Guid?>("TemplateId")
                         .HasColumnType("uuid")
                         .HasColumnName("template_id");

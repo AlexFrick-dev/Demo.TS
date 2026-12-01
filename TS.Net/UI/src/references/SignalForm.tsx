@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { EMPTY_UID } from '../api/client';
 import { type OpcNode, type OpcServer } from '../api/opcServer';
-import { LEVEL_SEPARATOR, periodLabel, SIGNAL_PERIODS, type Signal } from '../api/signal';
+import { LEVEL_SEPARATOR, periodLabel, SIGNAL_PERIODS, type Signal, type SignalStateMapping } from '../api/signal';
 import { Field } from '../ui/Modal';
 import { inputClass } from '../ui/ReferencePage';
 import { mnemoFromPath, NodeBrowser } from './NodeBrowser';
@@ -15,6 +15,10 @@ interface SignalFieldsProps {
 
 /** Поля попапа сигнала: общие для «Добавить» и создания из узла сервера в режиме адресов. */
 export function SignalFields({ form, setField, errors, servers }: SignalFieldsProps) {
+  const states = form.StateMappings ?? [];
+  function updateState(index: number, patch: Partial<SignalStateMapping>) {
+    setField('StateMappings', states.map((state, i) => i === index ? { ...state, ...patch } : state));
+  }
   return (
     <>
       {form.TemplateName && (
@@ -84,6 +88,30 @@ export function SignalFields({ form, setField, errors, servers }: SignalFieldsPr
         </Field>
       </div>
       <AddressPicker form={form} setField={setField} />
+      <fieldset>
+        <legend>Состояния для ленты Grafana</legend>
+        {states.length > 0 && (
+          <table>
+            <thead><tr><th>Код</th><th>Подпись</th><th>Цвет</th><th /></tr></thead>
+            <tbody>{states.map((state, i) => (
+              <tr key={i}>
+                <td><input aria-label="Код состояния" className="input" type="number" step="1"
+                  min="-2147483648" max="2147483647" required value={state.Code ?? ''}
+                  onChange={e => updateState(i, { Code: e.target.value === '' ? null : Number(e.target.value) })} /></td>
+                <td><input aria-label="Подпись состояния" className="input" required value={state.Label}
+                  onChange={e => updateState(i, { Label: e.target.value })} /></td>
+                <td><input aria-label="Цвет состояния" type="color" value={state.Color}
+                  onChange={e => updateState(i, { Color: e.target.value })} /></td>
+                <td><button type="button" className="btn" aria-label="Удалить состояние"
+                  onClick={() => setField('StateMappings', states.filter((_, n) => n !== i))}>×</button></td>
+              </tr>
+            ))}</tbody>
+          </table>
+        )}
+        {errors.StateMappings && <p role="alert">{errors.StateMappings}</p>}
+        <button type="button" className="btn" onClick={() => setField('StateMappings',
+          [...states, { Code: null, Label: '', Color: '#5794f2' }])}>Добавить состояние</button>
+      </fieldset>
     </>
   );
 }

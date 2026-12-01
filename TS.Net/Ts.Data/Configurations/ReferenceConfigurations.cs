@@ -27,6 +27,7 @@ internal sealed class SignalConfiguration : IEntityTypeConfiguration<Signal>
     public void Configure(EntityTypeBuilder<Signal> builder)
     {
         builder.MapReference("signal");
+        builder.Property(x => x.StateMappingsJson).HasColumnName("state_mappings").HasColumnType("jsonb");
         builder.Property(x => x.OpcServerId).HasColumnName("opcserver_id");
         builder.Property(x => x.Address).HasColumnName("address").IsRequired();
         builder.Property(x => x.Period).HasColumnName("period");

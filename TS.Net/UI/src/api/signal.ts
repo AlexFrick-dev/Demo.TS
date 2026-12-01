@@ -1,5 +1,11 @@
 import { post, referenceApi } from './client';
 
+export interface SignalStateMapping {
+  Code: number | null;
+  Label: string;
+  Color: string;
+}
+
 /** Сигнал (SignalDTO). */
 export interface Signal {
   UId: string;
@@ -16,6 +22,7 @@ export interface Signal {
   /** Шаблон, которым сигнал заведён; null — вручную. */
   TemplateUId?: string | null;
   TemplateName?: string | null;
+  StateMappings?: SignalStateMapping[];
 }
 
 /** Результат разового чтения узла (OpcTagCheckDTO). */

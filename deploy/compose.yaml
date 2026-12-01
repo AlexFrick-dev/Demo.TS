@@ -105,7 +105,8 @@ services:
       - "15672:15672"
 
   grafana:
-    image: grafana/grafana-oss:13.0.2
+    build: ./grafana
+    image: ts-stand-grafana:13.0.2
     container_name: ts-stand-grafana
     restart: unless-stopped
     environment:
