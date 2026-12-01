@@ -1766,9 +1766,56 @@ h3 {
 
 .set-head {
   display: grid;
-  grid-template-columns: 1fr 2fr;
-  gap: 16px;
+  gap: 12px;
   padding: 16px;
+}
+
+.set-metadata-heading {
+  display: grid;
+  gap: 3px;
+}
+
+.set-metadata-heading span {
+  color: var(--text-3);
+  font-size: 12px;
+}
+
+.set-metadata-fields {
+  display: grid;
+  grid-template-columns: minmax(180px, 1fr) minmax(240px, 2fr);
+  gap: 12px;
+  align-items: start;
+}
+
+.set-metadata-fields textarea.input {
+  height: auto;
+  min-height: 58px;
+  padding: 8px 10px;
+  resize: vertical;
+}
+
+.set-list .tree-node,
+.set-list .tree-label {
+  cursor: default;
+}
+
+.set-list .icon-btn {
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  margin: -3px 0;
+  opacity: 0;
+}
+
+.set-list .tree-node:hover .icon-btn,
+.set-list .icon-btn:focus-visible {
+  opacity: 1;
+}
+
+@media (max-width: 720px) {
+  .set-metadata-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .set-head .notice {
@@ -2006,7 +2053,7 @@ h3 {
 
 /* Шаблоны сигналов */
 .modal.modal-wide {
-  width: min(960px, 100%);
+  width: min(960px, calc(100vw - 48px));
 }
 
 .template-order {

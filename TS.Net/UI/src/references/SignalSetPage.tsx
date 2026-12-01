@@ -26,9 +26,9 @@ import {
 import { Skeleton } from "../ui/common";
 import { useConfirm } from "../ui/confirm";
 import { GrafanaLink } from "../ui/grafana";
-import { IconLayers, IconPlus, IconTrash, IconX } from "../ui/icons";
+import { IconLayers, IconPencil, IconPlus, IconTrash, IconX } from "../ui/icons";
 import { PageHeader } from "../ui/Layout";
-import { Field } from "../ui/Modal";
+import { Field, Modal } from "../ui/Modal";
 import { useToast } from "../ui/toast";
 import { SignalPicker } from "./SignalPicker";
 import { SignalStatesModal } from "./SignalStatesModal";
@@ -162,6 +162,8 @@ export function SignalSetPage() {
   const [active, setActive] = useState<number | null>(null);
   // Справа открыто дерево сигналов: щелчок добавляет сигнал в набор или убирает
   const [picking, setPicking] = useState(false);
+  const [metadataSet, setMetadataSet] = useState<SignalSet | null>(null);
+  const [metadataError, setMetadataError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -210,6 +212,51 @@ export function SignalSetPage() {
   function change(update: (set: SignalSet) => SignalSet) {
     setDraft((d) => d && update(d));
     setDirty(true);
+  }
+
+  function openMetadata(set: SignalSet) {
+    setMetadataSet(structuredClone(set));
+    setMetadataError(null);
+  }
+
+  async function saveMetadata() {
+    if (!metadataSet) return;
+    const name = metadataSet.Name.trim();
+    if (!name) {
+      setMetadataError("Укажи название набора.");
+      return;
+    }
+    if (metadataSet.UId === EMPTY_UID) {
+      setDraft((current) => current ? { ...current, Name: name, Description: metadataSet.Description?.trim() || null } : current);
+      setDirty(true);
+      setMetadataSet(null);
+      return;
+    }
+    setBusy(true);
+    try {
+      const current = sets?.find((item) => item.UId === metadataSet.UId);
+      if (!current) return;
+      const result = await signalSetApi.save({
+        ...current,
+        Name: name,
+        Description: metadataSet.Description?.trim() || null,
+      });
+      if (!result.IsSuccess) {
+        setMetadataError(Object.values(result.ValidationErrors ?? {}).join("; ") || result.Message || "Не сохранено");
+        return;
+      }
+      const list = await signalSetApi.list();
+      setSets(list);
+      setDraft((openDraft) => openDraft?.UId === metadataSet.UId
+        ? { ...openDraft, Name: name, Description: metadataSet.Description?.trim() || null }
+        : openDraft);
+      setMetadataSet(null);
+      toast.success(`Название и описание набора «${name}» сохранены`);
+    } catch (e) {
+      setMetadataError(errorText(e));
+    } finally {
+      setBusy(false);
+    }
   }
 
   function changePanel(index: number, update: Partial<SignalSetPanel>) {
@@ -403,7 +450,7 @@ export function SignalSetPage() {
           <div className="card">
             <div className="card-toolbar">
               <span className="count">Наборы</span>
-              <button className="btn" onClick={() => void open(emptySet())}>
+              <button className="btn" onClick={() => openMetadata(emptySet())}>
                 <IconPlus /> Новый
               </button>
             </div>
@@ -423,10 +470,7 @@ export function SignalSetPage() {
                     onClick={() => void open(s)}
                   >
                     <IconLayers size={14} />
-                    <span
-                      className="tree-label"
-                      title={s.Description ?? s.Name}
-                    >
+                    <span className="tree-label" title={s.Description ?? s.Name}>
                       {s.Name}
                     </span>
                     <span className="tree-count" title="Панелей / сигналов">
@@ -435,10 +479,18 @@ export function SignalSetPage() {
                     {grafana && (
                       <GrafanaLink
                         url={dashboardUrl(grafana, s)}
-                  layoutRows={Math.max(1, ...s.Panels.map(panel => (panel.Y ?? 0) + panel.Height))}
+                        layoutRows={Math.max(1, ...s.Panels.map(panel => (panel.Y ?? 0) + panel.Height))}
                         title={`Набор «${s.Name}»`}
                       />
                     )}
+                    <button
+                      className="icon-btn"
+                      onClick={(e) => { e.stopPropagation(); openMetadata(s); }}
+                      title={`Редактировать набор «${s.Name}»`}
+                      aria-label={`Редактировать набор «${s.Name}»`}
+                    >
+                      <IconPencil />
+                    </button>
                   </div>
                 ))}
               </div>
@@ -470,30 +522,7 @@ export function SignalSetPage() {
           </div>
         ) : (
           <div className="set-editor">
-            <div className="card set-head">
-              <Field label="Название" required>
-                <input
-                  className="input"
-                  value={draft.Name}
-                  placeholder="Нагрев: зоны печи"
-                  onChange={(e) =>
-                    change((d) => ({ ...d, Name: e.target.value }))
-                  }
-                />
-              </Field>
-              <Field label="Описание">
-                <input
-                  className="input"
-                  value={draft.Description ?? ""}
-                  placeholder="Для кого и зачем набор"
-                  onChange={(e) =>
-                    change((d) => ({ ...d, Description: e.target.value }))
-                  }
-                />
-              </Field>
-              {error && <div className="notice notice-error">{error}</div>}
-            </div>
-
+            {error && <div className="notice notice-error">{error}</div>}
             <div className="card">
               <div className="card-toolbar">
                 <span className="count">
@@ -572,6 +601,27 @@ export function SignalSetPage() {
           />
         )}
       </div>
+      {metadataSet && (
+        <Modal
+          className="modal-wide"
+          title={metadataSet.UId === EMPTY_UID ? "Новый набор сигналов" : "Редактирование набора"}
+          subtitle="Укажи название и описание набора."
+          onClose={() => setMetadataSet(null)}
+          onSubmit={() => void saveMetadata()}
+          submitText={metadataSet.UId === EMPTY_UID ? "Продолжить" : "Сохранить"}
+          busy={busy}
+        >
+          <div className="set-metadata-fields">
+            <Field label="Название" required>
+              <input className="input" autoFocus value={metadataSet.Name} placeholder="Нагрев: зоны печи" onChange={(e) => setMetadataSet((d) => d && { ...d, Name: e.target.value })} />
+            </Field>
+            <Field label="Описание">
+              <textarea className="input" rows={3} value={metadataSet.Description ?? ""} placeholder="Для кого и зачем набор" onChange={(e) => setMetadataSet((d) => d && { ...d, Description: e.target.value })} />
+            </Field>
+          </div>
+          {metadataError && <div className="notice notice-error">{metadataError}</div>}
+        </Modal>
+      )}
       {statesSignal && (
         <SignalStatesModal
           signal={statesSignal}
