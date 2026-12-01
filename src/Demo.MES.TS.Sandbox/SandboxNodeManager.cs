@@ -97,6 +97,7 @@ public sealed class SandboxNodeManager : CustomNodeManager2
                 Variable(stand, "Profile", DataTypeIds.String, 10000, _ => "flat");
             }
 
+            AddPumpingStation(root);
             AddPredefinedNode(SystemContext, root);
         }
     }
@@ -153,6 +154,31 @@ public sealed class SandboxNodeManager : CustomNodeManager2
                 s.Variable.Timestamp = now;
                 s.Variable.ClearChangeMasks(SystemContext, false);
             }
+        }
+    }
+
+    void AddPumpingStation(FolderState root)
+    {
+        var station = Folder(root, "PumpingStation");
+        var start = DateTime.UtcNow;
+        PumpingCycle Cycle(DateTime now) => new(Math.Max(0, (now - start).Ticks / TimeSpan.TicksPerSecond));
+
+        Variable(station, "AutoMode", DataTypeIds.Boolean, 1000, _ => true, "Автоматический режим");
+        Variable(station, "DutyPump", DataTypeIds.Int32, 1000, t => Cycle(t).DutyPump, "Номер основного насоса");
+        Variable(station, "FlowM3h", DataTypeIds.Double, 1000, t => Cycle(t).Flow, "Расход на выходе, м³/ч");
+
+        var tank = Folder(station, "Tank");
+        Variable(tank, "LevelPct", DataTypeIds.Double, 1000, t => Math.Round(Cycle(t).Level, 1), "Уровень воды, %");
+        Variable(tank, "LevelLow", DataTypeIds.Boolean, 1000, t => Cycle(t).Level <= 24, "Нижний уровень");
+        Variable(tank, "LevelHigh", DataTypeIds.Boolean, 1000, t => Cycle(t).Level >= 80, "Верхний уровень");
+
+        foreach (int number in new[] { 1, 2 })
+        {
+            var pump = Folder(station, $"Pump{number:00}");
+            Variable(pump, "RunCmd", DataTypeIds.Boolean, 1000, t => Cycle(t).RunCmd(number), "Команда пуска");
+            Variable(pump, "Running", DataTypeIds.Boolean, 1000, t => Cycle(t).Running(number), "Подтверждение работы");
+            Variable(pump, "Fault", DataTypeIds.Boolean, 1000, t => Cycle(t).Fault(number), "Авария насоса");
+            Variable(pump, "CurrentA", DataTypeIds.Double, 1000, t => Cycle(t).Current(number), "Ток двигателя, А");
         }
     }
 
