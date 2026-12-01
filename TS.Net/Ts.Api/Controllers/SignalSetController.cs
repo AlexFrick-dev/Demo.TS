@@ -101,7 +101,8 @@ public class SignalSetController(TsDbContext db) : ControllerBase
                 Title = x.Title,
                 Kind = x.Kind,
                 Width = x.Width,
-                Height = x.Height,
+                // Старый размер «Очень низкая» хранился как два ряда.
+                Height = x.Height == 2 ? 3 : x.Height,
                 SignalCodes = panelCodes[x.Id].ToList(),
             });
 
