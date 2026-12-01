@@ -259,7 +259,7 @@ public sealed class SignalSetDashboards(
     private static JsonObject StateTimelinePanel(SignalSetPanelDto panel, IReadOnlyDictionary<long, SignalInfo> signals) => new()
     {
         ["type"] = "state-timeline",
-        ["targets"] = new JsonArray(Target("time_series", $"""
+        ["targets"] = new JsonArray(panel.SignalCodes.Select(code => Target("time_series", $"""
             SELECT v.time, s.name || ' · ' || s.mnemocode AS metric,
                    CASE WHEN coalesce(v.quality, 0) < 2 THEN v.value END AS value
             FROM ts.signalsetitem i
@@ -275,9 +275,9 @@ public sealed class SignalSetDashboards(
                     ORDER BY time DESC LIMIT 1
                 ) prior WHERE prior.time < $__timeFrom()
             ) v
-            WHERE i.panel_id = '{panel.UId}'
+            WHERE i.panel_id = '{panel.UId}' AND s.code = {code}
             ORDER BY v.time, i.position
-            """)),
+            """, $"S{code}")).ToArray()),
         ["options"] = new JsonObject
         {
             ["mergeValues"] = true,
@@ -339,9 +339,9 @@ public sealed class SignalSetDashboards(
         },
     };
 
-    private static JsonObject Target(string format, string sql) => new()
+    private static JsonObject Target(string format, string sql, string refId = "A") => new()
     {
-        ["refId"] = "A",
+        ["refId"] = refId,
         ["datasource"] = DatasourceRef(),
         ["editorMode"] = "code",
         ["rawQuery"] = true,
