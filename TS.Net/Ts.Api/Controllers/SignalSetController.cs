@@ -51,6 +51,10 @@ public class SignalSetPanelDto
     /// </summary>
     public int Height { get; set; }
 
+    public int? X { get; set; }
+
+    public int? Y { get; set; }
+
     /// <summary>
     /// Коды сигналов панели по порядку.
     /// </summary>
@@ -82,7 +86,7 @@ public class SignalSetController(TsDbContext db) : ControllerBase
             .Select(x => new SignalSetDto { UId = x.Id, Name = x.Name, Description = x.Description })
             .ToListAsync(cancellationToken);
         var panels = await db.SignalSetPanels.AsNoTracking()
-            .Select(x => new { x.Id, x.SignalSetId, x.Position, x.Title, x.Kind, x.Width, x.Height })
+            .Select(x => new { x.Id, x.SignalSetId, x.Position, x.Title, x.Kind, x.Width, x.Height, x.X, x.Y })
             .ToListAsync(cancellationToken);
         var items = await db.SignalSetItems.AsNoTracking()
             .Select(x => new { x.SignalSetId, x.PanelId, x.Position, Code = x.Signal.Code!.Value })
@@ -103,6 +107,8 @@ public class SignalSetController(TsDbContext db) : ControllerBase
                 Width = x.Width,
                 // Старый размер «Очень низкая» хранился как два ряда.
                 Height = x.Height == 2 ? 3 : x.Height,
+                X = x.X,
+                Y = x.Y,
                 SignalCodes = panelCodes[x.Id].ToList(),
             });
 
@@ -110,6 +116,22 @@ public class SignalSetController(TsDbContext db) : ControllerBase
         {
             set.DashboardUid = DashboardUid(set.UId);
             set.Panels = setPanels[set.UId].ToList();
+            int x = 0, y = 0, rowHeight = 0;
+            foreach (SignalSetPanelDto panel in set.Panels)
+            {
+                if (panel.X.HasValue && panel.Y.HasValue)
+                    continue;
+                if (x + panel.Width > SignalSetPanel.GridWidth)
+                {
+                    x = 0;
+                    y += rowHeight;
+                    rowHeight = 0;
+                }
+                panel.X = x;
+                panel.Y = y;
+                x += panel.Width;
+                rowHeight = Math.Max(rowHeight, panel.Height);
+            }
             set.SignalCodes = setCodes[set.UId].ToList();
         }
 
@@ -160,6 +182,8 @@ public class SignalSetController(TsDbContext db) : ControllerBase
                 Kind = source.Kind,
                 Width = source.Width,
                 Height = source.Height,
+                X = source.X,
+                Y = source.Y,
             };
             db.SignalSetPanels.Add(panel);
             for (int j = 0; j < source.SignalCodes.Count; j++)
@@ -215,6 +239,21 @@ public class SignalSetController(TsDbContext db) : ControllerBase
                 result.AddError(nameof(dto.Panels), $"{where}: ширина — от 1 до {SignalSetPanel.GridWidth} колонок");
             if (panel.Height < 2 || panel.Height > MaxHeight)
                 result.AddError(nameof(dto.Panels), $"{where}: высота — от 2 до {MaxHeight} рядов");
+            if (panel.X.HasValue != panel.Y.HasValue)
+                result.AddError(nameof(dto.Panels), $"{where}: координаты заданы не полностью");
+            if (panel.X is < 0 || panel.Y is < 0 || panel.X + panel.Width > SignalSetPanel.GridWidth)
+                result.AddError(nameof(dto.Panels), $"{where}: положение выходит за границы сетки");
+        }
+
+        for (int i = 0; i < dto.Panels.Count; i++)
+        for (int j = i + 1; j < dto.Panels.Count; j++)
+        {
+            var a = dto.Panels[i];
+            var b = dto.Panels[j];
+            if (a.X.HasValue && b.X.HasValue &&
+                a.X < b.X + b.Width && b.X < a.X + a.Width &&
+                a.Y < b.Y + b.Height && b.Y < a.Y + a.Height)
+                result.AddError(nameof(dto.Panels), $"Панели {i + 1} и {j + 1} пересекаются");
         }
 
         dto.SignalCodes = (dto.SignalCodes ?? []).Distinct().ToList();

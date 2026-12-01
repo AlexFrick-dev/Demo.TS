@@ -158,7 +158,7 @@ public sealed class SignalSetDashboards(
             json["id"] = id++;
             json["title"] = TitleOf(panel, signals);
             json["datasource"] = DatasourceRef();
-            json["gridPos"] = new JsonObject { ["x"] = x, ["y"] = y, ["w"] = width, ["h"] = panel.Height };
+            json["gridPos"] = new JsonObject { ["x"] = panel.X ?? x, ["y"] = panel.Y ?? y, ["w"] = width, ["h"] = panel.Height };
             panels.Add(json);
             x += width;
             rowHeight = Math.Max(rowHeight, panel.Height);

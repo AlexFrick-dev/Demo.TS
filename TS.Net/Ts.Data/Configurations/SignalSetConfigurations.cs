@@ -25,6 +25,8 @@ internal sealed class SignalSetPanelConfiguration : IEntityTypeConfiguration<Sig
         builder.Property(x => x.Kind).HasColumnName("kind");
         builder.Property(x => x.Width).HasColumnName("width");
         builder.Property(x => x.Height).HasColumnName("height");
+        builder.Property(x => x.X).HasColumnName("x");
+        builder.Property(x => x.Y).HasColumnName("y");
 
         builder.HasOne(x => x.SignalSet).WithMany().HasForeignKey(x => x.SignalSetId)
             .HasConstraintName("fk_signalsetpanel_signalset").OnDelete(DeleteBehavior.Cascade);

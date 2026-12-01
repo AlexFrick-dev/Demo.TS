@@ -387,6 +387,14 @@ namespace Ts.Data.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("width");
 
+                    b.Property<int?>("X")
+                        .HasColumnType("integer")
+                        .HasColumnName("x");
+
+                    b.Property<int?>("Y")
+                        .HasColumnType("integer")
+                        .HasColumnName("y");
+
                     b.HasKey("Id")
                         .HasName("signalsetpanel_pk");
 

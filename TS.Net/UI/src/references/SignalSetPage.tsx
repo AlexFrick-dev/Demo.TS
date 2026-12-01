@@ -16,6 +16,7 @@ import {
   newPanel,
   PANEL_HEIGHTS,
   PANEL_WIDTHS,
+  WINDOW_ROWS,
   PanelKind,
   panelKindLabels,
   signalSetApi,
@@ -42,8 +43,28 @@ function emptySet(): SignalSet {
     Description: null,
     DashboardUid: null,
     SignalCodes: [],
-    Panels: [newPanel()],
+    Panels: [{ ...newPanel(), X: 0, Y: 0 }],
   };
+}
+
+function overlaps(a: SignalSetPanel, b: SignalSetPanel): boolean {
+  return (a.X ?? 0) < (b.X ?? 0) + b.Width && (b.X ?? 0) < (a.X ?? 0) + a.Width &&
+    (a.Y ?? 0) < (b.Y ?? 0) + b.Height && (b.Y ?? 0) < (a.Y ?? 0) + a.Height;
+}
+
+function fits(panels: SignalSetPanel[], index: number, x: number, y: number, width = panels[index].Width, height = panels[index].Height): boolean {
+  if (x < 0 || y < 0 || x + width > GRID_WIDTH) return false;
+  const candidate = { ...panels[index], X: x, Y: y, Width: width, Height: height };
+  return panels.every((panel, i) => i === index || !overlaps(candidate, panel));
+}
+
+function nextFreePosition(panels: SignalSetPanel[], width: number, height: number) {
+  const bottom = Math.max(0, ...panels.map((panel) => (panel.Y ?? 0) + panel.Height));
+  for (let y = 0; y <= bottom; y++)
+    for (let x = 0; x <= GRID_WIDTH - width; x++)
+      if (panels.every((panel) => !overlaps({ ...panel, X: x, Y: y, Width: width, Height: height }, panel)))
+        return { X: x, Y: y };
+  return { X: 0, Y: bottom };
 }
 
 function dashboardUrl(grafana: GrafanaSettings, set: SignalSet) {
@@ -190,21 +211,34 @@ export function SignalSetPage() {
   }
 
   function changePanel(index: number, update: Partial<SignalSetPanel>) {
-    change((d) => ({
-      ...d,
-      Panels: d.Panels.map((p, i) => (i === index ? { ...p, ...update } : p)),
-    }));
-  }
-
-  function movePanel(index: number, target: number) {
-    if (index === target) return;
     change((d) => {
       const panels = [...d.Panels];
-      const [panel] = panels.splice(index, 1);
-      panels.splice(target, 0, panel);
+      const panel = { ...panels[index], ...update };
+      panel.X = Math.min(panel.X ?? 0, GRID_WIDTH - panel.Width);
+      panels[index] = panel;
+      if (update.Width !== undefined || update.Height !== undefined) {
+        const placed = [panel];
+        const others = panels.map((_, i) => i).filter(i => i !== index)
+          .sort((a, b) => (panels[a].Y ?? 0) - (panels[b].Y ?? 0));
+        for (const i of others) {
+          let next = panels[i];
+          for (;;) {
+            const conflicts = placed.filter(p => overlaps(p, next));
+            if (!conflicts.length) break;
+            next = { ...next, Y: Math.max(...conflicts.map(p => (p.Y ?? 0) + p.Height)) };
+          }
+          placed.push(next);
+          panels[i] = next;
+        }
+      }
       return { ...d, Panels: panels };
     });
-    setActive(target);
+  }
+
+  function movePanel(index: number, x: number, y: number) {
+    if (!draft || !fits(draft.Panels, index, x, y)) return;
+    changePanel(index, { X: x, Y: y });
+    setActive(index);
   }
 
   // Сигналы удалённой панели остаются в наборе — вернутся в список неразложенных
@@ -214,7 +248,11 @@ export function SignalSetPage() {
   }
 
   function addPanel() {
-    change((d) => ({ ...d, Panels: [...d.Panels, newPanel()] }));
+    change((d) => {
+      const panel = newPanel();
+      Object.assign(panel, nextFreePosition(d.Panels, panel.Width, panel.Height));
+      return { ...d, Panels: [...d.Panels, panel] };
+    });
     setActive(draft?.Panels.length ?? 0);
   }
 
@@ -333,6 +371,7 @@ export function SignalSetPage() {
               {saved && grafana && !dirty && (
                 <GrafanaLink
                   url={dashboardUrl(grafana, draft)}
+                  panels={draft.Panels}
                   title={`Набор «${draft.Name}»`}
                 />
               )}
@@ -394,6 +433,7 @@ export function SignalSetPage() {
                     {grafana && (
                       <GrafanaLink
                         url={dashboardUrl(grafana, s)}
+                        panels={s.Panels}
                         title={`Набор «${s.Name}»`}
                       />
                     )}
@@ -455,8 +495,7 @@ export function SignalSetPage() {
             <div className="card">
               <div className="card-toolbar">
                 <span className="count">
-                  Раскладка — как на дашборде: панели идут слева направо, не
-                  влезшая переносится. Сигнал можно бросить и сюда
+                  Раскладка дашборда · перетащите панель в свободное место сетки, в том числе под соседнюю панель
                 </span>
                 <button className="btn" onClick={addPanel}>
                   <IconPlus /> Панель
@@ -483,7 +522,14 @@ export function SignalSetPage() {
                   <Field label="Название"><input className="input" value={draft.Panels[active].Title ?? ""} placeholder={panelTitle({ ...draft.Panels[active], Title: null }, byCode)} onChange={(e) => changePanel(active, { Title: e.target.value })} /></Field>
                   <Field label="Тип"><select className="input select" value={draft.Panels[active].Kind} onChange={(e) => changePanel(active, { Kind: Number(e.target.value) as PanelKind })}>{Object.entries(panelKindLabels).map(([kind, label]) => <option key={kind} value={kind}>{label}</option>)}</select></Field>
                   <Field label="Ширина"><select className="input select" value={draft.Panels[active].Width} onChange={(e) => changePanel(active, { Width: Number(e.target.value) })}>{PANEL_WIDTHS.map((w) => <option key={w.value} value={w.value}>{w.label}</option>)}</select></Field>
-                  <Field label="Высота"><select className="input select" value={draft.Panels[active].Height} onChange={(e) => changePanel(active, { Height: Number(e.target.value) })}>{PANEL_HEIGHTS.map((h) => <option key={h.value} value={h.value}>{h.label}</option>)}</select></Field>
+                  <Field label="Высота">
+                    <select className="input select" value={draft.Panels[active].Height} onChange={(e) => changePanel(active, { Height: Number(e.target.value) })}>
+                      {!PANEL_HEIGHTS.some(h => h.value === draft.Panels[active].Height) && (
+                        <option hidden value={draft.Panels[active].Height}>{draft.Panels[active].Height}/{WINDOW_ROWS}</option>
+                      )}
+                      {PANEL_HEIGHTS.map(h => <option key={h.value} value={h.value}>{h.label}</option>)}
+                    </select>
+                  </Field>
                 </div>
                 <div className="card-toolbar"><span className="count">Сигналы</span></div>
                 <table className="table set-panel-signals-table">
@@ -645,7 +691,7 @@ function panelTitle(panel: SignalSetPanel, byCode: Map<number, Signal>) {
   return panel.SignalCodes.map((c) => signalLabel(c, byCode).name).join(", ");
 }
 
-/** Сетка 24 колонки, как у Grafana: CSS grid раскладывает панели тем же потоком, что и генератор дашборда. */
+/** Та же координатная сетка 24 колонки, что и у Grafana. */
 function LayoutPreview({
   set,
   byCode,
@@ -661,31 +707,81 @@ function LayoutPreview({
   active: number | null;
   onSelect: (index: number) => void;
   onChange: (index: number, update: Partial<SignalSetPanel>) => void;
-  onMove: (index: number, delta: number) => void;
+  onMove: (index: number, x: number, y: number) => void;
   onRemove: (index: number) => void;
   onDrop: (code: number, panel: number) => void;
 }) {
+  const [drag, setDrag] = useState<{ index: number; offsetX: number; offsetY: number } | null>(null);
+  const source = drag?.index ?? null;
+  const [target, setTarget] = useState<{ x: number; y: number } | null>(null);
   if (set.Panels.length === 0)
     return <div className="empty">Добавьте панель.</div>;
+  const bottom = Math.max(WINDOW_ROWS, ...set.Panels.map(panel => (panel.Y ?? 0) + panel.Height)) + (source === null ? 0 : WINDOW_ROWS);
+  function pointerInGrid(e: DragEvent<HTMLDivElement>) {
+    const bounds = e.currentTarget.getBoundingClientRect();
+    const styles = getComputedStyle(e.currentTarget);
+    const left = bounds.left + parseFloat(styles.paddingLeft);
+    const top = bounds.top + parseFloat(styles.paddingTop);
+    const cell = (e.currentTarget.clientWidth - parseFloat(styles.paddingLeft) - parseFloat(styles.paddingRight) + 2) / GRID_WIDTH;
+    return {
+      x: (e.clientX - left) / cell,
+      y: (e.clientY - top + e.currentTarget.scrollTop) / 14,
+    };
+  }
+  function position(e: DragEvent<HTMLDivElement>, grip: NonNullable<typeof drag>) {
+    const pointer = pointerInGrid(e);
+    return {
+      x: Math.max(0, Math.min(GRID_WIDTH - set.Panels[grip.index].Width, Math.round(pointer.x - grip.offsetX))),
+      y: Math.max(0, Math.round(pointer.y - grip.offsetY)),
+    };
+  }
   return (
     <div
-      className="set-preview"
-      style={{ gridTemplateColumns: `repeat(${GRID_WIDTH}, 1fr)` }}
+      className={`set-preview set-preview-coordinate${source !== null ? " panel-dragging" : ""}`}
+      style={{ gridTemplateColumns: `repeat(${GRID_WIDTH}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${bottom}, 12px)` }}
+      onDragStart={(e) => {
+        if (!e.dataTransfer.types.includes(PANEL_DRAG_TYPE)) return;
+        const index = Number(e.dataTransfer.getData(PANEL_DRAG_TYPE));
+        const panel = set.Panels[index];
+        const pointer = pointerInGrid(e);
+        const x = panel.X ?? 0;
+        const y = panel.Y ?? 0;
+        setDrag({ index, offsetX: pointer.x - x, offsetY: pointer.y - y });
+        setTarget({ x, y });
+      }}
+      onDragEnd={() => { setDrag(null); setTarget(null); }}
+      onDragOver={(e) => {
+        if (!drag || !e.dataTransfer.types.includes(PANEL_DRAG_TYPE)) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = "move";
+        const next = position(e, drag);
+        setTarget(fits(set.Panels, drag.index, next.x, next.y) ? next : null);
+      }}
+      onDrop={(e) => {
+        if (!drag || !e.dataTransfer.types.includes(PANEL_DRAG_TYPE)) return;
+        e.preventDefault();
+        const next = position(e, drag);
+        if (fits(set.Panels, drag.index, next.x, next.y)) onMove(drag.index, next.x, next.y);
+        setDrag(null);
+        setTarget(null);
+      }}
     >
-      {set.Panels.map((p, i) => (
+      {set.Panels.map((panel, i) => (
         <PreviewPanel
           key={i}
           index={i}
-          panel={p}
+          panel={panel}
           byCode={byCode}
           active={active === i}
           onSelect={() => onSelect(i)}
           onChange={(update) => onChange(i, update)}
-          onMove={(source) => onMove(source, i)}
           onRemove={() => onRemove(i)}
           onDrop={(code) => onDrop(code, i)}
         />
       ))}
+      {source !== null && target && (
+        <div className="set-preview-target" style={{ gridColumn: `${target.x + 1} / span ${set.Panels[source].Width}`, gridRow: `${target.y + 1} / span ${set.Panels[source].Height}` }} />
+      )}
     </div>
   );
 }
@@ -697,7 +793,6 @@ function PreviewPanel({
   active,
   onSelect,
   onChange,
-  onMove,
   onRemove,
   onDrop,
 }: {
@@ -707,12 +802,10 @@ function PreviewPanel({
   active: boolean;
   onSelect: () => void;
   onChange: (update: Partial<SignalSetPanel>) => void;
-  onMove: (source: number) => void;
   onRemove: () => void;
   onDrop: (code: number) => void;
 }) {
   const drop = useDropZone(onDrop);
-  const [panelOver, setPanelOver] = useState(false);
   const resize = useRef<{ axis: "width" | "height"; start: number; value: number; step: number } | null>(null);
   function startResize(e: PointerEvent<HTMLButtonElement>, axis: "width" | "height") {
     e.stopPropagation();
@@ -722,7 +815,7 @@ function PreviewPanel({
     const styles = getComputedStyle(preview);
     const gap = parseFloat(styles.columnGap) || 0;
     const cell = (preview.clientWidth - parseFloat(styles.paddingLeft) - parseFloat(styles.paddingRight) - gap * (GRID_WIDTH - 1)) / GRID_WIDTH + gap;
-    resize.current = { axis, start: axis === "width" ? e.clientX : e.clientY, value: axis === "width" ? panel.Width : panel.Height, step: axis === "width" ? cell : 9 };
+    resize.current = { axis, start: axis === "width" ? e.clientX : e.clientY, value: axis === "width" ? panel.Width : panel.Height, step: axis === "width" ? cell : 14 };
     e.currentTarget.setPointerCapture(e.pointerId);
   }
   function moveResize(e: PointerEvent<HTMLButtonElement>) {
@@ -736,8 +829,8 @@ function PreviewPanel({
   }
   return (
     <div
-      className={`set-preview-panel${active ? " active" : ""}${drop.over ? " drop-over" : ""}${panelOver ? " panel-drop-over" : ""}`}
-      style={{ gridColumn: `span ${panel.Width}`, minHeight: panel.Height * 9 }}
+      className={`set-preview-panel${active ? " active" : ""}${drop.over ? " drop-over" : ""}`}
+      style={{ gridColumn: `${(panel.X ?? 0) + 1} / span ${panel.Width}`, gridRow: `${(panel.Y ?? 0) + 1} / span ${panel.Height}` }}
       onClick={onSelect}
       {...drop.props}
       draggable
@@ -746,19 +839,11 @@ function PreviewPanel({
         e.dataTransfer.setData(PANEL_DRAG_TYPE, String(index));
         e.dataTransfer.effectAllowed = "move";
       }}
-      onDragOver={(e) => {
-        if (e.dataTransfer.types.includes(PANEL_DRAG_TYPE)) { e.preventDefault(); e.dataTransfer.dropEffect = "move"; setPanelOver(true); }
-        else drop.props.onDragOver(e);
-      }}
-      onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setPanelOver(false); drop.props.onDragLeave(e); }}
+      onDragOver={(e) => { if (!e.dataTransfer.types.includes(PANEL_DRAG_TYPE)) drop.props.onDragOver(e); }}
+      onDragLeave={drop.props.onDragLeave}
       onDrop={(e) => {
-        if (e.dataTransfer.types.includes(PANEL_DRAG_TYPE)) {
-          e.preventDefault(); e.stopPropagation(); setPanelOver(false);
-          const source = Number(e.dataTransfer.getData(PANEL_DRAG_TYPE));
-          if (Number.isInteger(source) && source !== index) onMove(source);
-        } else drop.props.onDrop(e);
+        if (!e.dataTransfer.types.includes(PANEL_DRAG_TYPE)) drop.props.onDrop(e);
       }}
-      onDragEnd={() => setPanelOver(false)}
     >
       <div className="set-preview-summary">
         <span className="set-preview-num">{index + 1}</span>

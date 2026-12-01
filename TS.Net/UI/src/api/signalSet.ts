@@ -22,6 +22,9 @@ export interface SignalSetPanel {
   Width: number;
   /** Рядов по 30 px. */
   Height: number;
+  /** Положение левого верхнего угла в сетке Grafana. */
+  X: number | null;
+  Y: number | null;
   /** Ключи рядов сигналов по порядку. */
   SignalCodes: number[];
 }
@@ -40,6 +43,7 @@ export interface SignalSet {
 
 /** Ширина сетки Grafana в колонках. */
 export const GRID_WIDTH = 24;
+export const WINDOW_ROWS = 12;
 
 export const PANEL_WIDTHS = [
   { value: 6, label: "¼" },
@@ -50,13 +54,10 @@ export const PANEL_WIDTHS = [
   { value: 24, label: "Вся ширина" },
 ];
 
-export const PANEL_HEIGHTS = [
-  { value: 3, label: "Очень низкая" },
-  { value: 5, label: "Низкая" },
-  { value: 8, label: "Средняя" },
-  { value: 12, label: "Высокая" },
-  { value: 18, label: "Очень высокая" },
-];
+export const PANEL_HEIGHTS = PANEL_WIDTHS.map(({ value, label }) => ({
+  value: value * WINDOW_ROWS / GRID_WIDTH,
+  label: value === GRID_WIDTH ? "Вся высота" : label,
+}));
 
 export function newPanel(): SignalSetPanel {
   return {
@@ -64,6 +65,8 @@ export function newPanel(): SignalSetPanel {
     Kind: PanelKind.Graph,
     Width: 12,
     Height: 8,
+    X: null,
+    Y: null,
     SignalCodes: [],
   };
 }
