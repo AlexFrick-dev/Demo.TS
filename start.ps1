@@ -1,6 +1,6 @@
-﻿# Поднимает контейнеры стенда: базы TS и DCA, симулятор OPC UA, Telegraf, RabbitMQ, Grafana.
-# -Build — пересобрать образ симулятора после правки его кода.
-# Модуль TS запускается отдельно, через лаунчер.
+﻿# Поднимает контейнеры стенда: базы TS и DCA, модуль TS.Net, симуляторы OPC UA, Telegraf, RabbitMQ, Grafana.
+# -Build — пересобрать образы после правки кода.
+# Модуль DCA запускается отдельно, через лаунчер. На Linux — start.sh.
 param(
     [switch]$Build
 )
@@ -14,7 +14,8 @@ if ($Build) {
 }
 
 Write-Host ""
-Write-Host "UI модуля TS и DCA(после запуска лаунчера): http://localhost:61778/Demo/TS/ui/" "http://localhost:61777/Demo/DCA/ui/"
+Write-Host "UI модуля TS:                          http://localhost:5080"
+Write-Host "UI модуля DCA (после запуска лаунчера): http://localhost:61777/Demo/DCA/ui/"
 Write-Host "Grafana:                               http://localhost:3001"
 Write-Host "Симулятор OPC UA:                      opc.tcp://localhost:4841"
 Write-Host "RabbitMQ (/rabbitHost модулей):        amqp://ts:ts@localhost:5672/"

@@ -1,6 +1,7 @@
 # Контейнеры стенда: базы TS и DCA, модули TS.Net, симуляторы OPC UA, Telegraf, RabbitMQ, Grafana.
 #   docker compose -f deploy/compose.yaml up -d --build
-# Модуль DCA работает на хосте и ходит через опубликованный порт базы — 5433.
+# Модуль DCA (.NET Framework) работает на Windows-хосте и ходит через опубликованный порт базы — 5433.
+# GRAFANA_PUBLIC_URL — адрес Grafana для браузера, если стенд открывают не с этой машины (deploy/.env).
 name: ts-stand
 
 services:
@@ -82,7 +83,8 @@ services:
       ConnectionStrings__Ts: Host=ts-db;Port=5432;Database=ts;Username=ts;Password=${TS_PASSWORD:-ts}
       RabbitMq__Uri: amqp://${RABBITMQ_USER:-ts}:${RABBITMQ_PASSWORD:-ts}@rabbitmq:5672/
       Telegraf__InputsFile: /app-data/telegraf/conf.d/inputs.generated.conf
-      Grafana__Url: http://localhost:3001
+      # Адрес для браузера: UI встраивает дашборды в iframe
+      Grafana__Url: ${GRAFANA_PUBLIC_URL:-http://localhost:3001}
       Grafana__ApiUrl: http://grafana:3000
       Grafana__SetsDir: /app-data/grafana/sets
     volumes:
@@ -90,6 +92,11 @@ services:
       - ./grafana/sets:/app-data/grafana/sets
     ports:
       - "5080:5080"
+    # Готов, когда записан файл входов Telegraf
+    healthcheck:
+      test: ["CMD", "test", "-f", "/app-data/telegraf/conf.d/inputs.generated.conf"]
+      interval: 2s
+      retries: 60
     depends_on:
       ts-db:
         condition: service_healthy
@@ -103,7 +110,7 @@ services:
     environment:
       TS_COLLECTOR_PASSWORD: ${TS_COLLECTOR_PASSWORD:-ts_collector}
     # Папка целиком: модуль TS подменяет conf.d/inputs.generated.conf атомарно.
-    # --watch-config poll — события файловой системы из Windows в контейнер не приходят.
+    # --watch-config poll — события файловой системы из Windows (Docker Desktop) в контейнер не приходят.
     volumes:
       - ./telegraf:/etc/telegraf:ro
     command:
@@ -113,6 +120,9 @@ services:
       - --watch-config=poll
     depends_on:
       ts-db:
+        condition: service_healthy
+      # Стартует по готовому файлу входов
+      ts-api:
         condition: service_healthy
 
   # Шина модулей DCA и TS.Net: /rabbitHost:amqp://ts:ts@localhost:5672/

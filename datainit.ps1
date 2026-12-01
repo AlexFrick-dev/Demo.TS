@@ -1,12 +1,11 @@
-﻿# Накатывает миграции баз стенда: DataInit.exe модуля TS, затем DCA.
+﻿# Накатывает миграции базы DCA: DataInit.exe модуля DCA. Базу TS мигрирует TS.Net при старте контейнера ts-api.
 # Запускать после start.ps1 — базы должны быть подняты — на новой базе или после новой миграции.
-# Перед запуском — собрать решения TS и DCA (Debug): exe берётся из DataInit\bin\Debug.
-# Каждый DataInit в конце ждёт клавишу.
+# Перед запуском — собрать решение DCA (Debug): exe берётся из DataInit\bin\Debug.
+# DataInit в конце ждёт клавишу.
 
 $ErrorActionPreference = "Stop"
 
 $exes = @(
-    @{ Name = "TS";  Path = Join-Path $PSScriptRoot "TS\App\Source\DataInit\bin\Debug\Promatis.Demo.MES.TS.TS.DataInit.exe" },
     @{ Name = "DCA"; Path = Join-Path $PSScriptRoot "DCA\App\Source\DataInit\bin\Debug\Promatis.Demo.MES.TS.DCA.DataInit.exe" }
 )
 

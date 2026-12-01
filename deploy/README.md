@@ -1,8 +1,8 @@
 # Развёртывание стенда
 
-Все контейнеры стенда — базы TS и DCA, симулятор, Telegraf, RabbitMQ, Grafana — поднимаются одним `compose.yaml`. Схема стенда — [архитектура](../doc/architecture/README.md).
+Все контейнеры стенда — базы TS и DCA, модуль TS.Net, симуляторы, Telegraf, RabbitMQ, Grafana — поднимаются одним `compose.yaml`. Работает и на Windows (Docker Desktop), и на Linux. Схема стенда — [архитектура](../doc/architecture/README.md).
 
-Контейнеры видят друг друга по именам сервисов (`ts-db`, `simulator`) в сети проекта. Модули ATISSA работают на хосте и ходят через опубликованные порты (`localhost`).
+Контейнеры видят друг друга по именам сервисов (`ts-db`, `simulator`) в сети проекта. Модуль DCA (.NET Framework) работает на Windows-хосте и ходит через опубликованные порты (`localhost`); на Linux стенд поднимается без DCA.
 
 ## Стенд TS — `compose.yaml`
 
@@ -18,17 +18,20 @@ docker compose -f deploy/compose.yaml up -d --build
 | ------ | --------- | ------------- | ---------- |
 | `ts-db` | `ts-stand-ts-db` | 5434 | TimescaleDB на PostgreSQL 17, база и схема `ts` |
 | `dca-db` | `ts-stand-dca-db` | 5433 | PostgreSQL 17.11, база и схема `dca` |
+| `ts-api` | `ts-stand-api` | 5080 | модуль TS.Net: API, UI, справочники, файл входов Telegraf, дашборды наборов; образ из `TS.Net/Ts.Api/Dockerfile` |
 | `simulator` | `ts-stand-simulator` | 4841 | симулятор OPC UA, образ из `src/Demo.MES.TS.Simulator/Dockerfile` |
 | `sandbox` | `ts-stand-sandbox` | 4842 | песочница OPC UA для шаблонов сигналов, образ из `src/Demo.MES.TS.Sandbox/Dockerfile`; endpoint `opc.tcp://sandbox:4842` |
 | `telegraf` | `ts-stand-telegraf` | — | Telegraf 1.40.2, пишет ряды в `ts.signalvalue` |
 | `rabbitmq` | `ts-stand-rabbitmq` | 5672, 15672 | RabbitMQ 4.1 с консолью управления, шина модулей DCA и TS |
 | `grafana` | `ts-stand-grafana` | 3001 | Grafana 13.0.2, дашборд «Ряды сигналов» |
 
+Адрес Grafana для браузера — `GRAFANA_PUBLIC_URL` (по умолчанию `http://localhost:3001`): UI TS встраивает дашборды в iframe, поэтому при открытии стенда с другой машины нужен адрес сервера, например `http://stand-host:3001`. Переменные задаются в `deploy/.env`.
+
 Пароли — переменные окружения `POSTGRES_PASSWORD`, `TS_PASSWORD`, `DCA_PASSWORD`, `TS_COLLECTOR_PASSWORD`, `TS_VIEWER_PASSWORD`; по умолчанию совпадают с именем роли (`postgres` — `postgres`).
 
 ### База TS — `ts-db/`
 
-`init/01-ts.sh` — роли `ts` (владелец), `ts_collector` (Telegraf), `ts_viewer` (Grafana), база `ts`, схема `ts`, расширение `timescaledb`. Таблицы, гипертаблицу и права на них создаёт DataInit модуля TS.
+`init/01-ts.sh` — роли `ts` (владелец), `ts_collector` (Telegraf), `ts_viewer` (Grafana), база `ts`, схема `ts`, расширение `timescaledb`. Таблицы, гипертаблицу и права на них создают миграции TS.Net при старте `ts-api`.
 
 Init выполняется только на пустом томе. Пересоздать базу с нуля:
 
@@ -37,7 +40,7 @@ docker compose -f deploy/compose.yaml down; docker volume rm ts-stand-ts-db
 docker compose -f deploy/compose.yaml up -d
 ```
 
-После пересоздания — накатить миграции: `DataInit.exe` модуля TS.
+Миграции накатит `ts-api` при старте.
 
 ### База DCA — `dca-db/`
 
@@ -59,11 +62,11 @@ Endpoint в сети стенда — `opc.tcp://simulator:4841`; так его 
 
 ### Telegraf — `telegraf/`
 
-Папка монтируется целиком: `telegraf.conf` — статика, `conf.d/inputs.generated.conf` — входы, их пишет модуль TS. Файл подменяется атомарно, поэтому монтируется папка, а не файл; Telegraf перечитывает его с `--watch-config poll`.
+Папка монтируется целиком: `telegraf.conf` — статика, `conf.d/inputs.generated.conf` — входы, их пишет `ts-api`. Файл подменяется атомарно, поэтому монтируется папка, а не файл; Telegraf перечитывает его с `--watch-config poll`. Telegraf стартует после того, как `ts-api` записал файл (healthcheck `ts-api`). Недоступный сервер OPC UA агент не роняет: вход переподключается (`connect_fail_behavior = "retry"`).
 
 ### RabbitMQ
 
-Шина модулей: лаунчер DCA и TS запускается с `/rabbitHost:amqp://ts:ts@localhost:5672/`. Пользователь `ts` / `ts` — переменные `RABBITMQ_USER`, `RABBITMQ_PASSWORD`. Консоль — http://localhost:15672, тем же пользователем.
+Шина модулей: `ts-api` ходит по адресу `amqp://ts:ts@rabbitmq:5672/`, лаунчер DCA запускается с `/rabbitHost:amqp://ts:ts@localhost:5672/`. Пользователь `ts` / `ts` — переменные `RABBITMQ_USER`, `RABBITMQ_PASSWORD`. Консоль — http://localhost:15672, тем же пользователем.
 
 Обменники и очереди создают модули при подключении: `Promatis.Event.Exchange`, очередь событий модуля — `Promatis.Events.<имя модуля>`. Очереди событий durable, данные — в томе `ts-stand-rabbitmq`: события, отправленные без запущенного модуля, ждут его. Очередь модуля появляется при его первом запуске — до этого события для него не сохраняются.
 
@@ -73,8 +76,6 @@ Endpoint в сети стенда — `opc.tcp://simulator:4841`; так его 
 
 ## Порядок запуска
 
-1. `start.ps1` в корне стенда (`-Build` — пересобрать симулятор); остановка — `stop.ps1` (`-Remove` — удалить контейнеры).
-2. `datainit.ps1` в корне стенда — `DataInit.exe` модулей TS и DCA из `bin\Debug` — на новой базе или после новой миграции.
-3. Модуль TS, затем DCA — оба с `/rabbitHost`. При старте DCA отправляет в TS все методы расчёта.
-
-Telegraf стартует и без модуля TS — по последнему записанному файлу входов.
+1. Контейнеры: Windows — `start.ps1` (`-Build` — пересобрать образы), Linux — `./start.sh` (`--build`). Остановка — `stop.ps1` / `./stop.sh` (`-Remove` / `--remove` — удалить контейнеры). TS.Net поднимается вместе с ними: UI — http://localhost:5080.
+2. Только с DCA (Windows): `datainit.ps1` — `DataInit.exe` модуля DCA из `bin\Debug` — на новой базе или после новой миграции.
+3. Только с DCA (Windows): модуль DCA с `/rabbitHost`. При старте DCA отправляет в TS все методы расчёта.
