@@ -281,6 +281,7 @@ public sealed class SignalSetDashboards(
         ["options"] = new JsonObject
         {
             ["mergeValues"] = true,
+            ["rowHeight"] = 0.9,
             ["legend"] = new JsonObject { ["showLegend"] = false },
         },
         ["fieldConfig"] = new JsonObject

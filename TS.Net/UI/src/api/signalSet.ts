@@ -51,6 +51,7 @@ export const PANEL_WIDTHS = [
 ];
 
 export const PANEL_HEIGHTS = [
+  { value: 2, label: "Очень низкая" },
   { value: 5, label: "Низкая" },
   { value: 8, label: "Средняя" },
   { value: 12, label: "Высокая" },
