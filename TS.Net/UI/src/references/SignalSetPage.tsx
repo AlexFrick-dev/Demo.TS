@@ -1,9 +1,11 @@
-import {
+﻿import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type DragEvent,
+  type PointerEvent,
   type ReactNode,
 } from "react";
 import { EMPTY_UID, errorText } from "../api/client";
@@ -31,6 +33,7 @@ import { SignalPicker } from "./SignalPicker";
 
 /** Тип данных перетаскивания: ключ ряда сигнала. */
 const DRAG_TYPE = "application/x-ts-signal";
+const PANEL_DRAG_TYPE = "application/x-ts-panel";
 
 function emptySet(): SignalSet {
   return {
@@ -193,14 +196,15 @@ export function SignalSetPage() {
     }));
   }
 
-  function movePanel(index: number, delta: number) {
+  function movePanel(index: number, target: number) {
+    if (index === target) return;
     change((d) => {
       const panels = [...d.Panels];
       const [panel] = panels.splice(index, 1);
-      panels.splice(index + delta, 0, panel);
+      panels.splice(target, 0, panel);
       return { ...d, Panels: panels };
     });
-    setActive(index + delta);
+    setActive(target);
   }
 
   // Сигналы удалённой панели остаются в наборе — вернутся в список неразложенных
@@ -454,36 +458,47 @@ export function SignalSetPage() {
                   Раскладка — как на дашборде: панели идут слева направо, не
                   влезшая переносится. Сигнал можно бросить и сюда
                 </span>
+                <button className="btn" onClick={addPanel}>
+                  <IconPlus /> Панель
+                </button>
               </div>
               <LayoutPreview
                 set={draft}
                 byCode={byCode}
                 active={active}
-                onSelect={setActive}
+                onSelect={(index) => setActive((current) => current === index ? null : index)}
+                onChange={changePanel}
+                onMove={movePanel}
+                onRemove={removePanel}
                 onDrop={(code, panel) => moveSignal(code, panel)}
               />
             </div>
-
-            {draft.Panels.map((panel, i) => (
-              <PanelEditor
-                key={i}
-                index={i}
-                count={draft.Panels.length}
-                panel={panel}
-                active={active === i}
-                byCode={byCode}
-                onFocus={() => setActive(i)}
-                onChange={(update) => changePanel(i, update)}
-                onMove={(delta) => movePanel(i, delta)}
-                onRemove={() => removePanel(i)}
-                onDrop={(code, before) => moveSignal(code, i, before)}
-                onUnplace={(code) => moveSignal(code, null)}
-              />
-            ))}
-
-            <button className="btn set-add-panel" onClick={addPanel}>
-              <IconPlus /> Панель
-            </button>
+            {active !== null && draft.Panels[active] && (
+              <div className="card set-panel-signals" onDragOver={(e) => e.preventDefault()}>
+                <div className="card-toolbar">
+                  <span className="count">Панель {active + 1}</span>
+                  <button className="icon-btn" type="button" title="Свернуть" onClick={() => setActive(null)}>×</button>
+                </div>
+                <div className="set-panel-settings">
+                  <Field label="Название"><input className="input" value={draft.Panels[active].Title ?? ""} placeholder={panelTitle({ ...draft.Panels[active], Title: null }, byCode)} onChange={(e) => changePanel(active, { Title: e.target.value })} /></Field>
+                  <Field label="Тип"><select className="input select" value={draft.Panels[active].Kind} onChange={(e) => changePanel(active, { Kind: Number(e.target.value) as PanelKind })}>{Object.entries(panelKindLabels).map(([kind, label]) => <option key={kind} value={kind}>{label}</option>)}</select></Field>
+                  <Field label="Ширина"><select className="input select" value={draft.Panels[active].Width} onChange={(e) => changePanel(active, { Width: Number(e.target.value) })}>{PANEL_WIDTHS.map((w) => <option key={w.value} value={w.value}>{w.label}</option>)}</select></Field>
+                  <Field label="Высота"><select className="input select" value={draft.Panels[active].Height} onChange={(e) => changePanel(active, { Height: Number(e.target.value) })}>{PANEL_HEIGHTS.map((h) => <option key={h.value} value={h.value}>{h.label}</option>)}</select></Field>
+                </div>
+                <div className="card-toolbar"><span className="count">Сигналы</span></div>
+                <table className="table set-panel-signals-table">
+                  <thead><tr><th>Название</th><th>Мнемокод</th><th className="shrink">Действия</th></tr></thead>
+                  <tbody>
+                    {draft.Panels[active].SignalCodes.length === 0 && <tr><td colSpan={3} className="set-signals-empty">Перетащите сюда сигналы из списка набора слева</td></tr>}
+                    {draft.Panels[active].SignalCodes.map((code) => (
+                      <PanelSignal key={code} code={code} byCode={byCode}
+                        onDropBefore={(dropped) => dropped !== code && moveSignal(dropped, active, code)}
+                        onUnplace={() => moveSignal(code, null)} />
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
         )}
 
@@ -636,12 +651,18 @@ function LayoutPreview({
   byCode,
   active,
   onSelect,
+  onChange,
+  onMove,
+  onRemove,
   onDrop,
 }: {
   set: SignalSet;
   byCode: Map<number, Signal>;
   active: number | null;
   onSelect: (index: number) => void;
+  onChange: (index: number, update: Partial<SignalSetPanel>) => void;
+  onMove: (index: number, delta: number) => void;
+  onRemove: (index: number) => void;
   onDrop: (code: number, panel: number) => void;
 }) {
   if (set.Panels.length === 0)
@@ -659,6 +680,9 @@ function LayoutPreview({
           byCode={byCode}
           active={active === i}
           onSelect={() => onSelect(i)}
+          onChange={(update) => onChange(i, update)}
+          onMove={(source) => onMove(source, i)}
+          onRemove={() => onRemove(i)}
           onDrop={(code) => onDrop(code, i)}
         />
       ))}
@@ -672,6 +696,9 @@ function PreviewPanel({
   byCode,
   active,
   onSelect,
+  onChange,
+  onMove,
+  onRemove,
   onDrop,
 }: {
   index: number;
@@ -679,153 +706,68 @@ function PreviewPanel({
   byCode: Map<number, Signal>;
   active: boolean;
   onSelect: () => void;
+  onChange: (update: Partial<SignalSetPanel>) => void;
+  onMove: (source: number) => void;
+  onRemove: () => void;
   onDrop: (code: number) => void;
 }) {
   const drop = useDropZone(onDrop);
-  return (
-    <button
-      type="button"
-      className={`set-preview-panel${active ? " active" : ""}${drop.over ? " drop-over" : ""}`}
-      style={{ gridColumn: `span ${panel.Width}`, height: panel.Height * 9 }}
-      onClick={onSelect}
-      {...drop.props}
-    >
-      <span className="set-preview-num">{index + 1}</span>
-      <span className="set-preview-title">{panelTitle(panel, byCode)}</span>
-      <span className="set-preview-kind">
-        {panelKindLabels[panel.Kind]}
-      </span>
-    </button>
-  );
-}
-
-interface PanelEditorProps {
-  index: number;
-  count: number;
-  panel: SignalSetPanel;
-  active: boolean;
-  byCode: Map<number, Signal>;
-  onFocus: () => void;
-  onChange: (update: Partial<SignalSetPanel>) => void;
-  onMove: (delta: number) => void;
-  onRemove: () => void;
-  /** Сброс сигнала на панель: перед сигналом before или в конец. */
-  onDrop: (code: number, before: number | null) => void;
-  onUnplace: (code: number) => void;
-}
-
-function PanelEditor({
-  index,
-  count,
-  panel,
-  active,
-  byCode,
-  onFocus,
-  onChange,
-  onMove,
-  onRemove,
-  onDrop,
-  onUnplace,
-}: PanelEditorProps) {
-  const drop = useDropZone((code) => onDrop(code, null));
-
+  const [panelOver, setPanelOver] = useState(false);
+  const resize = useRef<{ axis: "width" | "height"; start: number; value: number; step: number } | null>(null);
+  function startResize(e: PointerEvent<HTMLButtonElement>, axis: "width" | "height") {
+    e.stopPropagation();
+    e.preventDefault();
+    const preview = e.currentTarget.closest(".set-preview");
+    if (!preview) return;
+    const styles = getComputedStyle(preview);
+    const gap = parseFloat(styles.columnGap) || 0;
+    const cell = (preview.clientWidth - parseFloat(styles.paddingLeft) - parseFloat(styles.paddingRight) - gap * (GRID_WIDTH - 1)) / GRID_WIDTH + gap;
+    resize.current = { axis, start: axis === "width" ? e.clientX : e.clientY, value: axis === "width" ? panel.Width : panel.Height, step: axis === "width" ? cell : 9 };
+    e.currentTarget.setPointerCapture(e.pointerId);
+  }
+  function moveResize(e: PointerEvent<HTMLButtonElement>) {
+    const state = resize.current;
+    if (!state) return;
+    const values = (state.axis === "width" ? PANEL_WIDTHS : PANEL_HEIGHTS).map((item) => item.value);
+    const delta = (state.axis === "width" ? e.clientX : e.clientY) - state.start;
+    const target = state.value + delta / state.step;
+    const nearest = values.reduce((best, value) => Math.abs(value - target) < Math.abs(best - target) ? value : best);
+    if (nearest !== (state.axis === "width" ? panel.Width : panel.Height)) onChange(state.axis === "width" ? { Width: nearest } : { Height: nearest });
+  }
   return (
     <div
-      className={`card set-panel${active ? " active" : ""}${drop.over ? " drop-over" : ""}`}
-      onFocus={onFocus}
-      onClick={onFocus}
+      className={`set-preview-panel${active ? " active" : ""}${drop.over ? " drop-over" : ""}${panelOver ? " panel-drop-over" : ""}`}
+      style={{ gridColumn: `span ${panel.Width}`, minHeight: panel.Height * 9 }}
+      onClick={onSelect}
       {...drop.props}
+      draggable
+      onDragStart={(e) => {
+        if ((e.target as HTMLElement).closest("button, input, select")) { e.preventDefault(); return; }
+        e.dataTransfer.setData(PANEL_DRAG_TYPE, String(index));
+        e.dataTransfer.effectAllowed = "move";
+      }}
+      onDragOver={(e) => {
+        if (e.dataTransfer.types.includes(PANEL_DRAG_TYPE)) { e.preventDefault(); e.dataTransfer.dropEffect = "move"; setPanelOver(true); }
+        else drop.props.onDragOver(e);
+      }}
+      onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setPanelOver(false); drop.props.onDragLeave(e); }}
+      onDrop={(e) => {
+        if (e.dataTransfer.types.includes(PANEL_DRAG_TYPE)) {
+          e.preventDefault(); e.stopPropagation(); setPanelOver(false);
+          const source = Number(e.dataTransfer.getData(PANEL_DRAG_TYPE));
+          if (Number.isInteger(source) && source !== index) onMove(source);
+        } else drop.props.onDrop(e);
+      }}
+      onDragEnd={() => setPanelOver(false)}
     >
-      <div className="set-panel-head">
+      <div className="set-preview-summary">
         <span className="set-preview-num">{index + 1}</span>
-        <input
-          className="input"
-          value={panel.Title ?? ""}
-          placeholder={panelTitle({ ...panel, Title: null }, byCode)}
-          title="Заголовок; пусто — по сигналам"
-          onChange={(e) => onChange({ Title: e.target.value })}
-        />
-        <select
-          className="input select"
-          value={panel.Kind}
-          onChange={(e) =>
-            onChange({ Kind: Number(e.target.value) as PanelKind })
-          }
-        >
-          {Object.entries(panelKindLabels).map(([kind, label]) => (
-            <option key={kind} value={kind}>{label}</option>
-          ))}
-        </select>
-        <select
-          className="input select"
-          value={panel.Width}
-          title="Ширина"
-          onChange={(e) => onChange({ Width: Number(e.target.value) })}
-        >
-          {PANEL_WIDTHS.map((w) => (
-            <option key={w.value} value={w.value}>
-              {w.label}
-            </option>
-          ))}
-        </select>
-        <select
-          className="input select"
-          value={panel.Height}
-          title="Высота"
-          onChange={(e) => onChange({ Height: Number(e.target.value) })}
-        >
-          {PANEL_HEIGHTS.map((h) => (
-            <option key={h.value} value={h.value}>
-              {h.label}
-            </option>
-          ))}
-        </select>
-        <button
-          type="button"
-          className="icon-btn"
-          disabled={index === 0}
-          onClick={() => onMove(-1)}
-          title="Раньше"
-        >
-          ↑
-        </button>
-        <button
-          type="button"
-          className="icon-btn"
-          disabled={index === count - 1}
-          onClick={() => onMove(1)}
-          title="Позже"
-        >
-          ↓
-        </button>
-        <button
-          type="button"
-          className="icon-btn"
-          onClick={onRemove}
-          title="Удалить панель: сигналы останутся в наборе"
-        >
-          <IconTrash />
-        </button>
+        <span className="set-preview-title">{panelTitle(panel, byCode)}</span>
+        <span className="set-preview-kind">{panelKindLabels[panel.Kind]}</span>
       </div>
-
-      <div className="set-signals">
-        {panel.SignalCodes.length === 0 && (
-          <span className="set-signals-empty">
-            Перетащите сюда сигналы из списка набора слева
-          </span>
-        )}
-        {panel.SignalCodes.map((code) => (
-          <PanelSignal
-            key={code}
-            code={code}
-            byCode={byCode}
-            onDropBefore={(dropped) =>
-              dropped !== code && onDrop(dropped, code)
-            }
-            onUnplace={() => onUnplace(code)}
-          />
-        ))}
-      </div>
+      <button type="button" className="icon-btn set-preview-remove" onClick={(e) => { e.stopPropagation(); onRemove(); }} title="Удалить панель: сигналы останутся в наборе" aria-label="Удалить панель"><IconX size={12} /></button>
+      <button type="button" className="set-resize-handle set-resize-width" aria-label="Изменить ширину панели" title="Тяни для изменения ширины по шагам" onPointerDown={(e) => startResize(e, "width")} onPointerMove={moveResize} onPointerUp={() => { resize.current = null; }} onClick={(e) => e.stopPropagation()} />
+      <button type="button" className="set-resize-handle set-resize-height" aria-label="Изменить высоту панели" title="Тяни для изменения высоты по шагам" onPointerDown={(e) => startResize(e, "height")} onPointerMove={moveResize} onPointerUp={() => { resize.current = null; }} onClick={(e) => e.stopPropagation()} />
     </div>
   );
 }
@@ -845,8 +787,8 @@ function PanelSignal({
   const { name, mnemo } = signalLabel(code, byCode);
   const drop = useDropZone(onDropBefore);
   return (
-    <span
-      className={`set-signal${drop.over ? " drop-before" : ""}`}
+    <tr
+      className={`set-signal-row${drop.over ? " drop-before" : ""}`}
       title={`${mnemo} — перетащите на другую панель или в список набора`}
       draggable
       onDragStart={(e) => startDrag(e, code)}
@@ -856,9 +798,9 @@ function PanelSignal({
         drop.props.onDrop(e);
       }}
     >
-      {name}
-      <span className="mono">{mnemo}</span>
-      <button
+      <td>{name}</td>
+      <td className="mono">{mnemo}</td>
+      <td className="shrink"><button
         type="button"
         className="icon-btn"
         aria-label="Снять с панели"
@@ -866,7 +808,8 @@ function PanelSignal({
         onClick={onUnplace}
       >
         <IconX size={12} />
-      </button>
-    </span>
+      </button></td>
+    </tr>
   );
 }
+

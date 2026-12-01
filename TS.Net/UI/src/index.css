@@ -1755,33 +1755,104 @@ h3 {
 
 .set-preview {
   display: grid;
-  gap: 6px;
+  gap: 10px;
   padding: 12px;
   align-items: start;
 }
 
 .set-preview-panel {
+  position: relative;
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  align-items: stretch;
   justify-content: center;
-  gap: 4px;
+  gap: 8px;
   min-width: 0;
-  padding: 0 6px;
-  white-space: nowrap;
-  border: 1px dashed var(--border);
+  padding: 8px;
+  border: 2px solid var(--text-3);
   border-radius: 8px;
-  background: var(--surface);
+  background: var(--surface-2);
+  box-shadow: var(--shadow);
   color: var(--text);
   font: inherit;
-  text-align: center;
+  text-align: left;
   cursor: pointer;
+}
+
+.set-resize-handle {
+  position: absolute;
+  z-index: 1;
+  border: 0;
+  border-radius: 6px;
+  background: var(--accent);
+  touch-action: none;
+}
+
+.set-preview-remove {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  z-index: 2;
+}
+
+.set-preview-summary {
+  padding-right: 24px;
+}
+
+.set-resize-width {
+  width: 7px;
+  height: 30px;
+  right: -4px;
+  top: 50%;
+  transform: translateY(-50%);
+  cursor: ew-resize;
+}
+
+.set-resize-height {
+  width: 30px;
+  height: 7px;
+  bottom: -4px;
+  left: 50%;
+  transform: translateX(-50%);
+  cursor: ns-resize;
+}
+
+.set-preview-summary,
+.set-preview-settings {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.set-preview-settings .input {
+  width: auto;
+  min-width: 90px;
+  max-width: 100%;
+  flex: 1 1 120px;
+}
+
+.set-panel-settings {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 12px;
+  padding: 12px 16px;
 }
 
 .set-preview-panel:hover,
 .set-preview-panel.active {
-  border-style: solid;
   border-color: var(--accent);
   background: var(--accent-soft);
+}
+
+.set-preview-panel.active {
+  box-shadow: 0 0 0 2px var(--accent), var(--shadow);
+}
+
+.set-preview-panel.panel-drop-over {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent), var(--shadow);
 }
 
 .set-preview-title {
@@ -1839,6 +1910,18 @@ h3 {
 .set-signals-empty {
   font-size: 13px;
   color: var(--text-3);
+}
+
+.set-panel-signals-table {
+  width: 100%;
+}
+
+.set-panel-signals-table .set-signal-row {
+  cursor: grab;
+}
+
+.set-panel-signals-table .set-signal-row.drop-before td {
+  border-top: 2px solid var(--accent);
 }
 
 .set-signal {
