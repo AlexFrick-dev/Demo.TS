@@ -1,4 +1,4 @@
-﻿import {
+import {
   useCallback,
   useEffect,
   useMemo,
@@ -373,7 +373,7 @@ export function SignalSetPage() {
               {saved && grafana && !dirty && (
                 <GrafanaLink
                   url={dashboardUrl(grafana, draft)}
-                  panels={draft.Panels}
+                  layoutRows={Math.max(1, ...draft.Panels.map(panel => (panel.Y ?? 0) + panel.Height))}
                   title={`Набор «${draft.Name}»`}
                 />
               )}
@@ -435,7 +435,7 @@ export function SignalSetPage() {
                     {grafana && (
                       <GrafanaLink
                         url={dashboardUrl(grafana, s)}
-                        panels={s.Panels}
+                  layoutRows={Math.max(1, ...s.Panels.map(panel => (panel.Y ?? 0) + panel.Height))}
                         title={`Набор «${s.Name}»`}
                       />
                     )}

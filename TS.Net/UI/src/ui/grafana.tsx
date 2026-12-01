@@ -7,14 +7,14 @@ import {
   type ReactNode,
 } from "react";
 import { IconChart, IconX } from "./icons";
+import { WINDOW_ROWS } from "../api/signalSet";
 import type { Theme } from "./theme";
-import { GRID_WIDTH, WINDOW_ROWS, type SignalSetPanel } from "../api/signalSet";
 
 /** Открытый в окне дашборд: адрес без kiosk и темы — их добавляет окно. */
 interface Chart {
   url: string;
   title: string;
-  panels?: SignalSetPanel[];
+  layoutRows?: number;
 }
 
 const GrafanaWindowContext = createContext<(chart: Chart) => void>(() => {});
@@ -34,14 +34,14 @@ export function GrafanaWindowProvider({ children }: { children: ReactNode }) {
  * Иконка-ссылка на дашборд: клик открывает окно в UI;
  * Ctrl/Shift/средняя кнопка — новая вкладка с полной Grafana, как у обычной ссылки.
  */
-export function GrafanaLink({ url, title, panels }: Chart) {
+export function GrafanaLink({ url, title, layoutRows }: Chart) {
   const open = useContext(GrafanaWindowContext);
 
   function click(e: MouseEvent) {
     e.stopPropagation();
     if (e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return;
     e.preventDefault();
-    open({ url, title, panels });
+    open({ url, title, layoutRows });
   }
 
   return (
@@ -74,7 +74,7 @@ function GrafanaWindow({
   }, [onClose]);
 
   const sep = chart.url.includes("?") ? "&" : "?";
-  const src = `${chart.url}${sep}kiosk&theme=${theme}`;
+  const src = `${chart.url}${sep}kiosk&theme=${theme}${chart.layoutRows ? "&autofitpanels=true" : ""}`;
 
   return (
     <div
@@ -109,24 +109,15 @@ function GrafanaWindow({
           </div>
         </header>
         {/* key: смена темы перезагружает дашборд — Grafana читает theme только при загрузке */}
-        {chart.panels?.length ? (
-          <div className="grafana-set-viewport">
-            <div className="grafana-set-panels" style={{ gridTemplateColumns: `repeat(${GRID_WIDTH}, minmax(0, 1fr))`, gridAutoRows: `calc(100% / ${WINDOW_ROWS})` }}>
-              {chart.panels.map((panel, index) => {
-                const url = new URL(src, window.location.href);
-                url.pathname = url.pathname.replace(/\/d\/([^/]+)\/?$/, "/d-solo/$1/set");
-                url.searchParams.set("panelId", String(index + 1));
-                return <iframe key={index} src={url.href} title={panel.Title || `Панель ${index + 1}`}
-                  style={{ gridColumn: `${(panel.X ?? 0) + 1} / span ${panel.Width}`, gridRow: `${(panel.Y ?? 0) + 1} / span ${panel.Height}` }} />;
-              })}
-            </div>
-          </div>
-        ) : <iframe
+        <div className="grafana-viewport">
+          <iframe
           key={theme}
           className="grafana-frame"
+          style={{ height: chart.layoutRows ? `${100 * chart.layoutRows / WINDOW_ROWS}%` : "100%" }}
           src={src}
           title={chart.title}
-        />}
+        />
+        </div>
       </div>
     </div>
   );
