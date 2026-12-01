@@ -1,0 +1,50 @@
+import { post, referenceApi } from './client';
+
+/** Сигнал (SignalDTO). */
+export interface Signal {
+  UId: string;
+  /** Ключ ряда; выдаёт модуль при создании. */
+  Code: number | null;
+  /** Уровни через точку, единица — суффикс последнего уровня: FURNACE.Z1.TEMP1_C. */
+  MnemoCode: string;
+  Name: string;
+  OpcServerUId: string;
+  OpcServerName: string | null;
+  Address: string;
+  /** Период сэмплирования подписки, мс. */
+  Period: number;
+  /** Шаблон, которым сигнал заведён; null — вручную. */
+  TemplateUId?: string | null;
+  TemplateName?: string | null;
+}
+
+/** Результат разового чтения узла (OpcTagCheckDTO). */
+export interface OpcTagCheck {
+  /** Значение прочитано со статусом Good. */
+  IsSuccess: boolean;
+  /** Текст ошибки или плохого статуса; при успехе пусто. */
+  Message: string | null;
+  Value: string | null;
+  DataType: string | null;
+  Status: string | null;
+  /** Метка времени источника, UTC. */
+  SourceTimestamp: string | null;
+  ElapsedMs: number;
+}
+
+export const signalApi = {
+  ...referenceApi<Signal>('Signal'),
+  /** Читает значение узла по серверу и адресу из формы — сохранять сигнал не нужно. */
+  checkTag: (dto: Signal) => post<OpcTagCheck>('Signal', 'CheckTag', dto),
+};
+
+/** Допустимые периоды сэмплирования, мс — как SignalPeriods модуля. */
+export const SIGNAL_PERIODS = [100, 500, 1000, 10000] as const;
+
+/** Разделитель уровней мнемокода. */
+export const LEVEL_SEPARATOR = '.';
+
+/** «1000» → «1 с», «500» → «500 мс». */
+export function periodLabel(ms: number) {
+  return ms >= 1000 ? `${ms / 1000} с` : `${ms} мс`;
+}

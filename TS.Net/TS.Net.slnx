@@ -1,0 +1,7 @@
+<Solution>
+  <Project Path="Ts.Api/Ts.Api.csproj" />
+  <Project Path="Ts.Bus/Ts.Bus.csproj" />
+  <Project Path="Ts.Data/Ts.Data.csproj" />
+  <Project Path="Ts.Domain/Ts.Domain.csproj" />
+  <Project Path="Ts.OpcUa/Ts.OpcUa.csproj" />
+</Solution>
