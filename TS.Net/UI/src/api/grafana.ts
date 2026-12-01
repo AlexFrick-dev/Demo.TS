@@ -27,8 +27,20 @@ export function measurementsDashboardUrl(settings: GrafanaSettings, filter: Meas
   return `${settings.Url}/d/${settings.MeasurementsDashboard}?${query}`;
 }
 
+/**
+ * Адрес из одного порта (":3001") — Grafana на том же хосте, с которого открыт UI:
+ * стенд открывают и с localhost, и по адресу сервера.
+ */
+function resolveUrl(url: string | null) {
+  if (!url?.startsWith(':')) return url;
+  return `${location.protocol}//${location.hostname}${url}`;
+}
+
 export const grafanaApi = {
-  settings: () => get<GrafanaSettings>('Grafana', 'GetSettings'),
+  settings: async () => {
+    const settings = await get<GrafanaSettings>('Grafana', 'GetSettings');
+    return { ...settings, Url: resolveUrl(settings.Url) };
+  },
 };
 
 /** Узел сигнала — мнемокод без последнего уровня; у сигнала из одного уровня узла нет. */

@@ -25,7 +25,7 @@ docker compose -f deploy/compose.yaml up -d --build
 | `rabbitmq` | `ts-stand-rabbitmq` | 5672, 15672 | RabbitMQ 4.1 с консолью управления, шина модулей DCA и TS |
 | `grafana` | `ts-stand-grafana` | 3001 | Grafana 13.0.2, дашборд «Ряды сигналов» |
 
-Адрес Grafana для браузера — `GRAFANA_PUBLIC_URL` (по умолчанию `http://localhost:3001`): UI TS встраивает дашборды в iframe, поэтому при открытии стенда с другой машины нужен адрес сервера, например `http://stand-host:3001`. Переменные задаются в `deploy/.env`.
+Адрес Grafana для браузера — `GRAFANA_PUBLIC_URL`. По умолчанию `:3001`: UI TS встраивает дашборды в iframe и берёт порт 3001 на том хосте, с которого открыт сам UI, — стенд работает и с localhost, и по адресу сервера. Полный адрес, например `http://grafana.local`, нужен, только если Grafana стоит за другим хостом или прокси. Переменные задаются в `deploy/.env`.
 
 Пароли — переменные окружения `POSTGRES_PASSWORD`, `TS_PASSWORD`, `DCA_PASSWORD`, `TS_COLLECTOR_PASSWORD`, `TS_VIEWER_PASSWORD`; по умолчанию совпадают с именем роли (`postgres` — `postgres`).
 

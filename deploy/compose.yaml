@@ -1,7 +1,7 @@
 # Контейнеры стенда: базы TS и DCA, модули TS.Net, симуляторы OPC UA, Telegraf, RabbitMQ, Grafana.
 #   docker compose -f deploy/compose.yaml up -d --build
 # Модуль DCA (.NET Framework) работает на Windows-хосте и ходит через опубликованный порт базы — 5433.
-# GRAFANA_PUBLIC_URL — адрес Grafana для браузера, если стенд открывают не с этой машины (deploy/.env).
+# GRAFANA_PUBLIC_URL — адрес Grafana для браузера (deploy/.env); по умолчанию порт 3001 на хосте, с которого открыт UI.
 name: ts-stand
 
 services:
@@ -83,8 +83,8 @@ services:
       ConnectionStrings__Ts: Host=ts-db;Port=5432;Database=ts;Username=ts;Password=${TS_PASSWORD:-ts}
       RabbitMq__Uri: amqp://${RABBITMQ_USER:-ts}:${RABBITMQ_PASSWORD:-ts}@rabbitmq:5672/
       Telegraf__InputsFile: /app-data/telegraf/conf.d/inputs.generated.conf
-      # Адрес для браузера: UI встраивает дашборды в iframe
-      Grafana__Url: ${GRAFANA_PUBLIC_URL:-http://localhost:3001}
+      # Адрес для браузера: UI встраивает дашборды в iframe. Только порт — хост, с которого открыт UI
+      Grafana__Url: ${GRAFANA_PUBLIC_URL:-:3001}
       Grafana__ApiUrl: http://grafana:3000
       Grafana__SetsDir: /app-data/grafana/sets
     volumes:
