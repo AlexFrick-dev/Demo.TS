@@ -191,7 +191,7 @@ export function SignalSetPage() {
     [signals],
   );
 
-  async function open(next: SignalSet | null) {
+  async function open(next: SignalSet | null): Promise<boolean> {
     if (
       dirty &&
       !(await confirm({
@@ -201,12 +201,13 @@ export function SignalSetPage() {
         danger: true,
       }))
     )
-      return;
+      return false;
     setDraft(next && structuredClone(next));
     setDirty(false);
     setError(null);
     setActive(null);
     setPicking(false);
+    return true;
   }
 
   function change(update: (set: SignalSet) => SignalSet) {
@@ -227,9 +228,10 @@ export function SignalSetPage() {
       return;
     }
     if (metadataSet.UId === EMPTY_UID) {
-      setDraft((current) => current ? { ...current, Name: name, Description: metadataSet.Description?.trim() || null } : current);
-      setDirty(true);
+      const next = { ...metadataSet, Name: name, Description: metadataSet.Description?.trim() || null };
       setMetadataSet(null);
+      // Новый набор — черновик до «Сохранить»; несохранённый текущий набор требует подтверждения
+      if (await open(next)) setDirty(true);
       return;
     }
     setBusy(true);
