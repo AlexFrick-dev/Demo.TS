@@ -163,7 +163,8 @@ public sealed class SandboxNodeManager : CustomNodeManager2
         var start = DateTime.UtcNow;
         PumpingCycle Cycle(DateTime now) => new(Math.Max(0, (now - start).Ticks / TimeSpan.TicksPerSecond));
 
-        Variable(station, "AutoMode", DataTypeIds.Boolean, 1000, _ => true, "Автоматический режим");
+        Variable(station, "AutoMode", DataTypeIds.Boolean, 1000,
+            t => (long)((t - start).TotalSeconds / 600) % 2 == 0, "Автоматический режим");
         Variable(station, "DutyPump", DataTypeIds.Int32, 1000, t => Cycle(t).DutyPump, "Номер основного насоса");
         Variable(station, "FlowM3h", DataTypeIds.Double, 1000, t => Cycle(t).Flow, "Расход на выходе, м³/ч");
 
@@ -178,6 +179,7 @@ public sealed class SandboxNodeManager : CustomNodeManager2
             Variable(pump, "RunCmd", DataTypeIds.Boolean, 1000, t => Cycle(t).RunCmd(number), "Команда пуска");
             Variable(pump, "Running", DataTypeIds.Boolean, 1000, t => Cycle(t).Running(number), "Подтверждение работы");
             Variable(pump, "Fault", DataTypeIds.Boolean, 1000, t => Cycle(t).Fault(number), "Авария насоса");
+            Variable(pump, "State", DataTypeIds.Int32, 1000, t => Cycle(t).State(number), "Состояние насоса: 0 — остановлен, 1 — пуск, 2 — работа, 3 — останов, 4 — авария, 5 — ручной режим");
             Variable(pump, "CurrentA", DataTypeIds.Double, 1000, t => Cycle(t).Current(number), "Ток двигателя, А");
         }
     }

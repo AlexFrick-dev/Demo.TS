@@ -12,6 +12,7 @@ internal readonly record struct PumpingCycle(long ElapsedSeconds)
     public bool Fault(int pump) => Tripped && pump == DutyPump;
     public bool RunCmd(int pump) => Second >= 30 && pump == SelectedPump;
     public bool Running(int pump) => RunCmd(pump) && Second >= (Tripped ? 47 : 33);
+    public int State(int pump) => Fault(pump) ? 4 : Running(pump) ? 2 : RunCmd(pump) ? 1 : 0;
     public double Flow => Running(SelectedPump) ? (Tripped ? 29.5 : 24.0) : 0.0;
     public double Current(int pump) => Running(pump) ? 5.8 + pump * 0.2 : 0.0;
 
