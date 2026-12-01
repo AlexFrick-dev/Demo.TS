@@ -114,7 +114,8 @@ public sealed class SignalSetDashboards(
     /// </remarks>
     private async Task ReloadAsync(CancellationToken cancellationToken)
     {
-        string? url = configuration["Grafana:Url"]?.Trim().TrimEnd('/');
+        string? url = configuration["Grafana:ApiUrl"]?.Trim().TrimEnd('/')
+            ?? configuration["Grafana:Url"]?.Trim().TrimEnd('/');
         string? user = configuration["Grafana:AdminUser"];
         string? password = configuration["Grafana:AdminPassword"];
         if (string.IsNullOrEmpty(url) || string.IsNullOrEmpty(user))

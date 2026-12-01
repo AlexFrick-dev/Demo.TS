@@ -1,6 +1,6 @@
-# Контейнеры стенда: базы TS и DCA, симулятор OPC UA, Telegraf, RabbitMQ, Grafana.
+# Контейнеры стенда: базы TS и DCA, модули TS.Net, симуляторы OPC UA, Telegraf, RabbitMQ, Grafana.
 #   docker compose -f deploy/compose.yaml up -d --build
-# Модули DCA и TS работают на хосте и ходят через опубликованные порты: база TS — 5434, база DCA — 5433.
+# Модуль DCA работает на хосте и ходит через опубликованный порт базы — 5433.
 name: ts-stand
 
 services:
@@ -70,6 +70,32 @@ services:
     ports:
       - "4842:4842"
 
+  ts-api:
+    build:
+      context: ..
+      dockerfile: TS.Net/Ts.Api/Dockerfile
+    image: ts-stand-api
+    container_name: ts-stand-api
+    restart: unless-stopped
+    environment:
+      ASPNETCORE_URLS: http://+:5080
+      ConnectionStrings__Ts: Host=ts-db;Port=5432;Database=ts;Username=ts;Password=${TS_PASSWORD:-ts}
+      RabbitMq__Uri: amqp://${RABBITMQ_USER:-ts}:${RABBITMQ_PASSWORD:-ts}@rabbitmq:5672/
+      Telegraf__InputsFile: /app-data/telegraf/conf.d/inputs.generated.conf
+      Grafana__Url: http://localhost:3001
+      Grafana__ApiUrl: http://grafana:3000
+      Grafana__SetsDir: /app-data/grafana/sets
+    volumes:
+      - ./telegraf:/app-data/telegraf
+      - ./grafana/sets:/app-data/grafana/sets
+    ports:
+      - "5080:5080"
+    depends_on:
+      ts-db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_started
+
   telegraf:
     image: telegraf:1.40.2
     container_name: ts-stand-telegraf
@@ -89,7 +115,7 @@ services:
       ts-db:
         condition: service_healthy
 
-  # Шина модулей DCA и TS: /rabbitHost:amqp://ts:ts@localhost:5672/
+  # Шина модулей DCA и TS.Net: /rabbitHost:amqp://ts:ts@localhost:5672/
   rabbitmq:
     image: rabbitmq:4.1.4-management
     container_name: ts-stand-rabbitmq

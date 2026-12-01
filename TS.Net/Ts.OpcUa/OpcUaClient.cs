@@ -12,7 +12,7 @@ namespace Ts.OpcUa;
 /// Хранилище сертификатов — <c>%LocalApplicationData%/Demo.MES.TS.Net/pki</c>;
 /// сертификаты серверов принимаются без проверки — клиент стенда, не производства.
 /// </remarks>
-public class OpcUaClient(TimeSpan timeout, IReadOnlyDictionary<string, string>? hostAliases = null)
+public class OpcUaClient(TimeSpan timeout)
 {
     private const string ApplicationName = "Demo.MES.TS.Net";
     private const string PkiRoot = "%LocalApplicationData%/Demo.MES.TS.Net/pki";
@@ -25,8 +25,6 @@ public class OpcUaClient(TimeSpan timeout, IReadOnlyDictionary<string, string>? 
 
     // Описания и имена узлов — по-русски, если сервер их так задал; иначе язык сервера по умолчанию
     private static readonly string[] PreferredLocales = ["ru-RU", "ru"];
-
-    private readonly IReadOnlyDictionary<string, string> _hostAliases = hostAliases ?? new Dictionary<string, string>();
 
     /// <summary>
     /// Подключается к серверу, читает его состояние и отключается.
@@ -284,7 +282,6 @@ public class OpcUaClient(TimeSpan timeout, IReadOnlyDictionary<string, string>? 
     private async Task<T> RunAsync<T>(string endpointUrl, Func<ISession, EndpointDescription, CancellationToken, Task<T>> action,
         CancellationToken cancellationToken)
     {
-        endpointUrl = ResolveHost(endpointUrl);
         ApplicationConfiguration config = await GetConfigurationAsync();
         int timeoutMs = (int)timeout.TotalMilliseconds;
 
@@ -320,16 +317,6 @@ public class OpcUaClient(TimeSpan timeout, IReadOnlyDictionary<string, string>? 
 
     // Узел обхода: NodeId сервера, путь BrowseName и, для детей, сам узел
     private sealed record Branch(NodeId Id, string[] Path, OpcUaNode? Node);
-
-    private string ResolveHost(string endpointUrl)
-    {
-        var uri = new UriBuilder(endpointUrl);
-        if (!_hostAliases.TryGetValue(uri.Host, out string? host))
-            return endpointUrl;
-
-        uri.Host = host;
-        return uri.Uri.ToString();
-    }
 
     // Неудачная попытка не кешируется: следующий запрос создаёт конфигурацию заново
     private static Task<ApplicationConfiguration> GetConfigurationAsync()
@@ -375,12 +362,4 @@ public class OpcUaClient(TimeSpan timeout, IReadOnlyDictionary<string, string>? 
 
         return config;
     }
-
-    /// <summary>
-    /// Разбирает подмены хостов из конфигурации: имя из справочника → имя, по которому сервер виден модулю.
-    /// </summary>
-    /// <remarks>Нужна, когда сервер работает в docker-сети агента сбора: <c>simulator</c> → <c>localhost</c>.</remarks>
-    public static IReadOnlyDictionary<string, string> HostAliases(IEnumerable<KeyValuePair<string, string?>> pairs)
-        => pairs.Where(x => !string.IsNullOrWhiteSpace(x.Value))
-            .ToDictionary(x => x.Key, x => x.Value!.Trim(), StringComparer.OrdinalIgnoreCase);
 }

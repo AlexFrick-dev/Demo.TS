@@ -3,7 +3,7 @@
 Небольшой сервер OPC UA для обкатки шаблонов сигналов модуля TS. Значения генерирует сам; дерево разной формы и меняется на лету.
 
 - Проект — `src/Demo.MES.TS.Sandbox`, контейнер `ts-stand-sandbox`, порт 4842.
-- Endpoint в справочнике серверов TS — `opc.tcp://sandbox:4842`; модуль подключается через `localhost` (`OpcUa.HostAliases`).
+- Endpoint в справочнике серверов TS — `opc.tcp://sandbox:4842`; модуль TS.Net и Telegraf ходят по этому имени в сети Docker.
 - Пространство имён — `urn:atissa:demo:ts:sandbox`, NodeId — путь через точку: `Sandbox.Line1.Furnace.Zone1.Burner1.Temp`.
 
 ## Дерево
