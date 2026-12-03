@@ -72,6 +72,23 @@ public class OpcUaClient(TimeSpan timeout)
         }, cancellationToken);
 
     /// <summary>
+    /// Читает минимальный интервал опроса переменной в миллисекундах; null — сервер не сообщил атрибут.
+    /// </summary>
+    public Task<double?> ReadMinimumSamplingIntervalAsync(string endpointUrl, string nodeId, CancellationToken cancellationToken = default)
+        => RunAsync<double?>(endpointUrl, async (session, description, ct) =>
+        {
+            var nodesToRead = new ReadValueIdCollection
+            {
+                new ReadValueId { NodeId = ToNodeId(session, nodeId), AttributeId = Attributes.MinimumSamplingInterval }
+            };
+            ReadResponse response = await session.ReadAsync(null, 0, TimestampsToReturn.Neither, nodesToRead, ct);
+            DataValue value = response.Results[0];
+            return StatusCode.IsGood(value.StatusCode) && value.Value is double interval
+                ? interval
+                : null;
+        }, cancellationToken);
+
+    /// <summary>
     /// Подключается к серверу, читает детей узла и отключается.
     /// </summary>
     /// <param name="nodeId">NodeId родителя; пусто — папка Objects</param>

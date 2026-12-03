@@ -127,8 +127,8 @@ export function SignalPage() {
             : []),
         ]}
         tableClassName="table-signals"
-        renderForm={({ form, setField, errors, extra }) => (
-          <SignalFields form={form} setField={setField} errors={errors} servers={extra} />
+        renderForm={({ form, setField, errors, extra, isNew }) => (
+          <SignalFields form={form} setField={setField} errors={errors} servers={extra} isNew={isNew} />
         )}
       />
       {renaming && (

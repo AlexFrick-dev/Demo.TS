@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { EMPTY_UID } from '../api/client';
+import { EMPTY_UID, errorText } from '../api/client';
 import { type OpcNode, type OpcServer } from '../api/opcServer';
-import { LEVEL_SEPARATOR, periodLabel, SIGNAL_PERIODS, type Signal } from '../api/signal';
+import { LEVEL_SEPARATOR, periodLabel, SIGNAL_PERIODS, signalApi, type Signal } from '../api/signal';
 import { Field } from '../ui/Modal';
 import { inputClass } from '../ui/ReferencePage';
 import { mnemoFromPath, NodeBrowser } from './NodeBrowser';
@@ -11,10 +11,11 @@ interface SignalFieldsProps {
   setField: <K extends keyof Signal>(key: K, value: Signal[K]) => void;
   errors: Record<string, string>;
   servers: OpcServer[];
+  isNew: boolean;
 }
 
 /** Поля попапа сигнала: общие для «Добавить» и создания из узла сервера в режиме адресов. */
-export function SignalFields({ form, setField, errors, servers }: SignalFieldsProps) {
+export function SignalFields({ form, setField, errors, servers, isNew }: SignalFieldsProps) {
   return (
     <>
       {form.TemplateName && (
@@ -83,10 +84,50 @@ export function SignalFields({ form, setField, errors, servers }: SignalFieldsPr
           </select>
         </Field>
       </div>
+      {isNew && <SamplingInterval serverUId={form.OpcServerUId} address={form.Address} />}
       <AddressPicker form={form} setField={setField} />
 
     </>
   );
+}
+
+type IntervalState = { key: string; text: string };
+
+/** Подсказка от сервера для ручного выбора периода; обновляется при смене сервера или адреса. */
+function SamplingInterval({ serverUId, address }: { serverUId: string; address: string }) {
+  const [state, setState] = useState<IntervalState | null>(null);
+  const trimmed = address.trim();
+  const key = `${serverUId}\n${trimmed}`;
+
+  useEffect(() => {
+    if (serverUId === EMPTY_UID || !trimmed) return;
+    let active = true;
+    const timer = window.setTimeout(async () => {
+      try {
+        const result = await signalApi.samplingInterval(serverUId, trimmed);
+        if (active) setState({
+          key,
+          text: result.IsSuccess
+            ? result.MinimumSamplingInterval == null
+              ? 'Сервер не сообщил интервал'
+              : `${result.MinimumSamplingInterval} мс`
+            : result.Message ?? 'Не удалось прочитать атрибут',
+        });
+      } catch (e) {
+        if (active) setState({ key, text: errorText(e) });
+      }
+    }, 250);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [serverUId, trimmed, key]);
+
+  const text = serverUId === EMPTY_UID || !trimmed
+    ? 'Выбери сервер и адрес узла'
+    : state?.key === key ? state.text : 'Чтение с сервера…';
+
+  return <div className="field-hint">MinimumSamplingInterval: {text}</div>;
 }
 
 interface AddressPickerProps {

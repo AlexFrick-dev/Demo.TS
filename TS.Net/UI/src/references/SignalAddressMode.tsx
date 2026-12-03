@@ -307,6 +307,7 @@ export function SignalAddressMode({ node, onDone }: SignalAddressModeProps) {
             setField={(key, value) => setDraft((d) => (d ? { ...d, [key]: value } : d))}
             errors={draftErrors}
             servers={servers}
+            isNew
           />
         </Modal>
       )}

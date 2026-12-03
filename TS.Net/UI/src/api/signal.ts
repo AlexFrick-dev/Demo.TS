@@ -39,6 +39,13 @@ export interface OpcTagCheck {
   ElapsedMs: number;
 }
 
+export interface OpcSamplingInterval {
+  IsSuccess: boolean;
+  Message: string | null;
+  /** Атрибут MinimumSamplingInterval узла, мс; null — сервер не сообщил его. */
+  MinimumSamplingInterval: number | null;
+}
+
 const signalReferenceApi = referenceApi<Signal>('Signal');
 
 export const signalApi = {
@@ -48,6 +55,9 @@ export const signalApi = {
     post<SavingResult>('Signal', 'SaveStates', { UId: uid, StateMappings: states }),
   /** Читает значение узла по серверу и адресу из формы — сохранять сигнал не нужно. */
   checkTag: (dto: Signal) => post<OpcTagCheck>('Signal', 'CheckTag', dto),
+  /** Читает MinimumSamplingInterval узла по серверу и адресу из формы. */
+  samplingInterval: (serverUId: string, address: string) =>
+    post<OpcSamplingInterval>('Signal', 'SamplingInterval', { OpcServerUId: serverUId, Address: address }),
 };
 
 /** Допустимые периоды сэмплирования, мс — как SignalPeriods модуля. */

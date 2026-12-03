@@ -294,6 +294,15 @@ public class OpcTagCheckDto
     public long ElapsedMs { get; set; }
 }
 
+public class OpcSamplingIntervalDto
+{
+    public bool IsSuccess { get; set; }
+
+    public string? Message { get; set; }
+
+    public double? MinimumSamplingInterval { get; set; }
+}
+
 /// <summary>
 /// Справочник сигналов.
 /// </summary>
@@ -301,6 +310,32 @@ public class OpcTagCheckDto
 [RefreshStand(StandOutput.All)]
 public class SignalController(TsDbContext db, OpcUaClients clients, StandOutputs stand) : ReferenceController<Signal, SignalDto>(db)
 {
+    /// <summary>
+    /// Читает MinimumSamplingInterval узла по серверу и адресу из формы сигнала.
+    /// </summary>
+    [HttpPost]
+    public async Task<OpcSamplingIntervalDto> SamplingInterval(SignalDto dto, CancellationToken cancellationToken)
+    {
+        string? address = dto.Address?.Trim();
+        if (!OpcNodeAddress.TryParse(address, out _))
+            return new OpcSamplingIntervalDto { Message = $"Адрес не разобран: ожидается {OpcNodeAddress.FormatHint}" };
+
+        string? endpoint = await Db.OpcServers.Where(x => x.Id == dto.OpcServerUId)
+            .Select(x => x.Endpoint).FirstOrDefaultAsync(cancellationToken);
+        if (endpoint == null)
+            return new OpcSamplingIntervalDto { Message = "Сервер не выбран" };
+
+        try
+        {
+            double? interval = await clients.Create().ReadMinimumSamplingIntervalAsync(endpoint, address!, cancellationToken);
+            return new OpcSamplingIntervalDto { IsSuccess = true, MinimumSamplingInterval = interval };
+        }
+        catch (Exception e) when (e is ServiceResultException or TimeoutException)
+        {
+            return new OpcSamplingIntervalDto { Message = e.Message };
+        }
+    }
+
     [HttpPost]
     public async Task<SavingResult> SaveStates(SaveSignalStatesDto dto, CancellationToken cancellationToken)
     {
