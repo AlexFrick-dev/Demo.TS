@@ -250,6 +250,10 @@ public sealed class SignalSetDashboards(
     private static JsonObject IndicatorTarget(SignalSetPanelDto panel, long? code = null)
     {
         string codeFilter = code == null ? "" : $" AND s.code = {code.Value}";
+        // Сигнал OPC UA мог не меняться с начала диапазона.
+        string timeFilter = panel.Kind is SignalSetPanelKind.Stat or SignalSetPanelKind.Gauge
+            ? "time <= $__timeTo()::timestamptz"
+            : "$__timeFilter(time)";
         return Target("time_series", $"""
             SELECT $__timeTo()::timestamptz AS time,
                    s.name AS metric, v.value
@@ -257,7 +261,7 @@ public sealed class SignalSetDashboards(
             JOIN ts.signal s ON s.id = i.signal_id
             LEFT JOIN LATERAL (
                 SELECT value FROM ts.signalvalue
-                WHERE signal = s.code AND $__timeFilter(time) AND coalesce(quality, 0) < 2
+                WHERE signal = s.code AND {timeFilter} AND coalesce(quality, 0) < 2
                 ORDER BY time DESC LIMIT 1
             ) v ON true
             WHERE i.panel_id = '{panel.UId}'{codeFilter}
