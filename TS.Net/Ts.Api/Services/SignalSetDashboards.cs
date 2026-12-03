@@ -150,7 +150,7 @@ public sealed class SignalSetDashboards(
             JsonObject json = panel.Kind switch
             {
                 SignalSetPanelKind.Table => TablePanel(panel),
-                SignalSetPanelKind.Stat => IndicatorPanel(panel, "stat"),
+                SignalSetPanelKind.Stat => StatPanel(panel, signals),
                 SignalSetPanelKind.Gauge => IndicatorPanel(panel, "gauge"),
                 SignalSetPanelKind.BarGauge => IndicatorPanel(panel, "bargauge"),
                 SignalSetPanelKind.StateTimeline => StateTimelinePanel(panel, signals),
@@ -239,10 +239,18 @@ public sealed class SignalSetDashboards(
         },
     };
 
-    private static JsonObject IndicatorPanel(SignalSetPanelDto panel, string type) => new()
+    private static JsonObject IndicatorPanel(SignalSetPanelDto panel, string type, bool separateSignals = false) => new()
     {
         ["type"] = type,
-        ["targets"] = new JsonArray(Target("time_series", $"""
+        ["targets"] = separateSignals
+            ? new JsonArray(panel.SignalCodes.Select(code => IndicatorTarget(panel, code)).ToArray())
+            : new JsonArray(IndicatorTarget(panel)),
+    };
+
+    private static JsonObject IndicatorTarget(SignalSetPanelDto panel, long? code = null)
+    {
+        string codeFilter = code == null ? "" : $" AND s.code = {code.Value}";
+        return Target("time_series", $"""
             SELECT $__timeTo()::timestamptz AS time,
                    s.name AS metric, v.value
             FROM ts.signalsetitem i
@@ -252,10 +260,22 @@ public sealed class SignalSetDashboards(
                 WHERE signal = s.code AND $__timeFilter(time) AND coalesce(quality, 0) < 2
                 ORDER BY time DESC LIMIT 1
             ) v ON true
-            WHERE i.panel_id = '{panel.UId}'
+            WHERE i.panel_id = '{panel.UId}'{codeFilter}
             ORDER BY i.position
-            """)),
-    };
+            """, code == null ? "A" : $"S{code.Value}");
+    }
+
+    private static JsonObject StatPanel(SignalSetPanelDto panel, IReadOnlyDictionary<long, SignalInfo> signals)
+    {
+        JsonObject json = IndicatorPanel(panel, "stat", separateSignals: true);
+        json["options"] = new JsonObject { ["colorMode"] = "value" };
+        json["fieldConfig"] = new JsonObject
+        {
+            ["defaults"] = new JsonObject(),
+            ["overrides"] = StateOverrides(panel, signals),
+        };
+        return json;
+    }
 
     private static JsonObject StateTimelinePanel(SignalSetPanelDto panel, IReadOnlyDictionary<long, SignalInfo> signals) => new()
     {
@@ -306,7 +326,7 @@ public sealed class SignalSetDashboards(
                     new JsonObject { ["text"] = mapping.Label, ["color"] = mapping.Color };
 
             var mappings = new JsonArray(new JsonObject { ["type"] = "value", ["options"] = options });
-            overrides.Add(Override(signal.Name, "mappings", mappings));
+            overrides.Add(Override($"S{code}", "mappings", mappings, "byFrameRefID"));
         }
         return overrides;
     }
@@ -350,9 +370,9 @@ public sealed class SignalSetDashboards(
         ["rawSql"] = sql.Replace("\r\n", "\n"),
     };
 
-    private static JsonObject Override(string field, string property, JsonNode value) => new()
+    private static JsonObject Override(string field, string property, JsonNode value, string matcher = "byName") => new()
     {
-        ["matcher"] = new JsonObject { ["id"] = "byName", ["options"] = field },
+        ["matcher"] = new JsonObject { ["id"] = matcher, ["options"] = field },
         ["properties"] = new JsonArray(new JsonObject { ["id"] = property, ["value"] = value }),
     };
 

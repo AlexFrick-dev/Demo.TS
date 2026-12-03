@@ -567,15 +567,15 @@ export function SignalSetPage() {
                 <div className="card-toolbar"><span className="count">Сигналы</span></div>
                 <table className="table set-panel-signals-table">
                   <thead><tr><th>Название</th><th>Мнемокод</th>
-                    {draft.Panels[active].Kind === PanelKind.StateTimeline && <th className="shrink">Состояния</th>}
+                    {(draft.Panels[active].Kind === PanelKind.StateTimeline || draft.Panels[active].Kind === PanelKind.Stat) && <th className="shrink">Состояния</th>}
                     <th className="shrink">Действия</th></tr></thead>
                   <tbody>
                     {draft.Panels[active].SignalCodes.length === 0 && <tr><td
-                      colSpan={draft.Panels[active].Kind === PanelKind.StateTimeline ? 4 : 3}
+                      colSpan={draft.Panels[active].Kind === PanelKind.StateTimeline || draft.Panels[active].Kind === PanelKind.Stat ? 4 : 3}
                       className="set-signals-empty">Перетащите сюда сигналы из списка набора слева</td></tr>}
                     {draft.Panels[active].SignalCodes.map((code) => (
                       <PanelSignal key={code} code={code} byCode={byCode}
-                        onEditStates={draft.Panels[active].Kind === PanelKind.StateTimeline ? setStatesSignal : undefined}
+                        onEditStates={draft.Panels[active].Kind === PanelKind.StateTimeline || draft.Panels[active].Kind === PanelKind.Stat ? setStatesSignal : undefined}
                         onDropBefore={(dropped) => dropped !== code && moveSignal(dropped, active, code)}
                         onUnplace={() => moveSignal(code, null)} />
                     ))}

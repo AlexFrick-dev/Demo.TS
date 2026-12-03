@@ -35,7 +35,7 @@ export function SignalStatesModal({ signal, onClose, onSaved }: SignalStatesModa
   return (
     <Modal title="Состояния сигнала" subtitle={signal.MnemoCode}
       onClose={() => { if (!busy) onClose(); }} onSubmit={save} submitText="Сохранить состояния" busy={busy}>
-      <p>Изменения применятся ко всем наборам, где этот сигнал используется в ленте состояний.</p>
+      <p>Изменения применятся ко всем наборам, где этот сигнал используется в ленте состояний или показателе.</p>
       <fieldset disabled={busy}>
 
         {states.length > 0 && (
