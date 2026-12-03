@@ -68,8 +68,8 @@ public sealed class SignalSetDashboards(
                     ? []
                     : await db.Signals.AsNoTracking()
                         .Where(x => codes.Contains(x.Code))
-                        .Select(x => new { x.Code, x.Name, x.MnemoCode, x.StateMappingsJson })
-                        .ToDictionaryAsync(x => x.Code!.Value, x => new SignalInfo(x.Name, x.MnemoCode,
+                        .Select(x => new { x.Code, x.Name, x.StateMappingsJson })
+                        .ToDictionaryAsync(x => x.Code!.Value, x => new SignalInfo(x.Name,
                             SignalStateMapping.Read(x.StateMappingsJson)), cancellationToken);
             }
 
@@ -182,7 +182,7 @@ public sealed class SignalSetDashboards(
         };
     }
 
-    private sealed record SignalInfo(string Name, string? MnemoCode, SignalStateMapping[] Mappings);
+    private sealed record SignalInfo(string Name, SignalStateMapping[] Mappings);
 
     private static string TitleOf(SignalSetPanelDto panel, IReadOnlyDictionary<long, SignalInfo> signals)
     {
@@ -205,13 +205,13 @@ public sealed class SignalSetDashboards(
                    p.name AS metric,
                    locf(avg(v.value)) AS value
             FROM ts.signalvalue v
-            JOIN (SELECT s.code, s.name || ' · ' || s.mnemocode AS name
+            JOIN (SELECT s.code, s.name
                   FROM ts.signalsetitem i
                   JOIN ts.signal s ON s.id = i.signal_id
                   WHERE i.panel_id = '{panel.UId}') p ON p.code = v.signal
             WHERE $__timeFilter(v.time)
               AND coalesce(v.quality, 0) < 2
-            GROUP BY 1, 2
+            GROUP BY 1, 2, p.code
             ) g
             WHERE g.time <= now()
             ORDER BY 1
@@ -244,7 +244,7 @@ public sealed class SignalSetDashboards(
         ["type"] = type,
         ["targets"] = new JsonArray(Target("time_series", $"""
             SELECT $__timeTo()::timestamptz AS time,
-                   s.name || ' · ' || s.mnemocode AS metric, v.value
+                   s.name AS metric, v.value
             FROM ts.signalsetitem i
             JOIN ts.signal s ON s.id = i.signal_id
             LEFT JOIN LATERAL (
@@ -261,7 +261,7 @@ public sealed class SignalSetDashboards(
     {
         ["type"] = "state-timeline",
         ["targets"] = new JsonArray(panel.SignalCodes.Select(code => Target("time_series", $"""
-            SELECT v.time, s.name || ' · ' || s.mnemocode AS metric,
+            SELECT v.time, s.name AS metric,
                    CASE WHEN coalesce(v.quality, 0) < 2 THEN v.value END AS value
             FROM ts.signalsetitem i
             JOIN ts.signal s ON s.id = i.signal_id
@@ -306,7 +306,7 @@ public sealed class SignalSetDashboards(
                     new JsonObject { ["text"] = mapping.Label, ["color"] = mapping.Color };
 
             var mappings = new JsonArray(new JsonObject { ["type"] = "value", ["options"] = options });
-            overrides.Add(Override($"{signal.Name} · {signal.MnemoCode}", "mappings", mappings));
+            overrides.Add(Override(signal.Name, "mappings", mappings));
         }
         return overrides;
     }
@@ -316,7 +316,6 @@ public sealed class SignalSetDashboards(
         ["type"] = "table",
         ["targets"] = new JsonArray(Target("table", $"""
             SELECT s.name AS "Сигнал",
-                   s.mnemocode AS "Мнемокод",
                    v.value AS "Значение",
                    v.time AS "Время"
             FROM ts.signalsetitem i
