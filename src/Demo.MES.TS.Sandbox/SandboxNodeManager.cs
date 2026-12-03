@@ -98,6 +98,7 @@ public sealed class SandboxNodeManager : CustomNodeManager2
             }
 
             AddPumpingStation(root);
+            AddMovementControl(root);
             AddPredefinedNode(SystemContext, root);
         }
     }
@@ -184,6 +185,28 @@ public sealed class SandboxNodeManager : CustomNodeManager2
         }
     }
 
+    void AddMovementControl(FolderState root)
+    {
+        const int period = 100;
+        var movement = Folder(root, "MovementControl");
+        var start = DateTime.UtcNow;
+        MovementCycle Cycle(DateTime now) => new(Math.Max(0, (now - start).TotalSeconds));
+
+        var rollerConveyor = Folder(movement, "RollerConveyor");
+        Variable(rollerConveyor, "Running", DataTypeIds.Boolean, period, t => Cycle(t).RollerRunning, "Рольганг в работе");
+        Variable(rollerConveyor, "PipePresentCenter", DataTypeIds.Boolean, period, t => Cycle(t).PipeAtRollerCenter, "Труба на центральном датчике рольганга");
+        Variable(rollerConveyor, "PipePresentEnd", DataTypeIds.Boolean, period, t => Cycle(t).PipeAtRollerEnd, "Труба на конечном датчике рольганга");
+        Analog(rollerConveyor, "Speed", period, t => Cycle(t).RollerSpeed, "m/s", "Скорость рольганга");
+
+        var transfer = Folder(movement, "Transfer");
+        Variable(transfer, "Running", DataTypeIds.Boolean, period, t => Cycle(t).TransferRunning, "Перекладыватель в работе");
+        Analog(transfer, "Speed", period, t => Cycle(t).TransferSpeed, "m/s", "Скорость перекладывателя");
+
+        var conveyor = Folder(movement, "Conveyor");
+        Variable(conveyor, "Running", DataTypeIds.Boolean, period, t => Cycle(t).ConveyorRunning, "Транспортёр в работе");
+        Variable(conveyor, "PipePresent", DataTypeIds.Boolean, period, t => Cycle(t).PipeAtConveyor, "Труба на датчике транспортёра");
+    }
+
     FolderState AddBurner(int z)
     {
         int n = ++burners[z];
@@ -221,9 +244,14 @@ public sealed class SandboxNodeManager : CustomNodeManager2
     void Analog(FolderState parent, string name, int period, double nominal, double noise, string unit, string? description = null)
     {
         double phase = random.NextDouble() * Math.PI * 2;
-        var variable = Variable(parent, name, DataTypeIds.Double, period,
+        Analog(parent, name, period,
             t => Math.Round(nominal + noise * Math.Sin(t.TimeOfDay.TotalSeconds / 20 + phase) + noise * 0.3 * (Random.Shared.NextDouble() - 0.5), 3),
-            description);
+            unit, description);
+    }
+
+    void Analog(FolderState parent, string name, int period, Func<DateTime, double> value, string unit, string? description)
+    {
+        var variable = Variable(parent, name, DataTypeIds.Double, period, t => value(t), description);
         variable.AddChild(new PropertyState<EUInformation>(variable)
         {
             SymbolicName = BrowseNames.EngineeringUnits,
