@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
-import { IconActivity, IconFolder, IconLayers, IconMoon, IconPanel, IconServer, IconSigma, IconSun } from './icons';
+import { IconActivity, IconFactory, IconFolder, IconLayers, IconMoon, IconPanel, IconServer, IconSigma, IconSun } from './icons';
 import { useTheme } from './theme';
 
 interface NavItem {
@@ -18,7 +18,10 @@ const references: NavItem[] = [
   { to: '/references/measurements', label: 'Измерения', icon: <IconSigma /> },
 ];
 
-const views: NavItem[] = [{ to: '/sets', label: 'Наборы сигналов', icon: <IconLayers /> }];
+const views: NavItem[] = [
+  { to: '/overview', label: 'Схема работы', icon: <IconFactory /> },
+  { to: '/sets', label: 'Наборы сигналов', icon: <IconLayers /> },
+];
 
 function NavEntry({ item }: { item: NavItem }) {
   const content = (

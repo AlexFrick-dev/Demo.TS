@@ -3,6 +3,7 @@ WORKDIR /src/TS.Net/UI
 COPY TS.Net/UI/package*.json ./
 RUN npm ci
 COPY TS.Net/UI/ ./
+COPY doc/presentation/stage-two/overview.svg /src/doc/presentation/stage-two/overview.svg
 RUN npm run build
 
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS publish

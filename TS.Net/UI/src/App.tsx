@@ -1,4 +1,5 @@
 import { BrowserRouter, Link, Navigate, Route, Routes } from "react-router-dom";
+import { OverviewPage } from "./OverviewPage";
 import { MeasurementPage } from "./references/MeasurementPage";
 import { OpcServerPage } from "./references/OpcServerPage";
 import { SignalPage } from "./references/SignalPage";
@@ -29,6 +30,7 @@ export function App() {
                   <Route path="templates" element={<SignalTemplatePage />} />
                   <Route path="measurements" element={<MeasurementPage />} />
                 </Route>
+                <Route path="overview" element={<OverviewPage />} />
                 <Route path="sets" element={<SignalSetPage />} />
                 <Route path="*" element={<NotFound />} />
               </Route>
