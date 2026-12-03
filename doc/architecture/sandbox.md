@@ -71,6 +71,12 @@ Objects/Sandbox
 
 Рольганг разгоняется до 1,5 м/с за 2 секунды и тормозит с 4-й по 6-ю секунду. Перекладыватель разгоняется до 0,8 м/с за 1,5 секунды и тормозит с 10,5-й по 12-ю секунду. Скорость меняется по S-образной кривой и равна нулю при останове.
 
+## Печи с пирометрами
+
+Ветка `Sandbox/Furnaces` содержит пять печей `Furnace01`–`Furnace05`. В каждой печи шесть зон `Zone01`–`Zone06`, в каждой зоне два пирометра `Pyrometer01` и `Pyrometer02`. Пирометр является тегом температуры `Double` в °C. Пример NodeId — `Sandbox.Furnaces.Furnace01.Zone01.Pyrometer01`.
+
+Всего 60 тегов с периодом обновления 500 мс. Температура каждого пирометра меняется по синусоиде с периодом 60 секунд. Средняя температура растёт от зоны к зоне, а амплитуда (от 5 до 34,5 °C) и фаза различаются у всех пирометров.
+
 ## Шаблоны для проверки
 
 | Что проверить | Путь | Маска мнемокода |
@@ -78,6 +84,7 @@ Objects/Sandbox
 | Захваты, рост и пропажа узлов, описания уровней | `Sandbox/Line{line}/Furnace/Zone{zone}/Burner{burner}/{sig:Flame}` | `Furnace.Line{line}.Zone{zone}.Burner{burner}.{sig}`, описание `Печь / Линия {line} / Зона {zone} / Горелка {burner} / Факел` |
 | Исключения | `Sandbox/Line1/Furnace/Zone{zone}/{sig}`, исключить `*_Diag` | `SBX.FURNACE.Z{zone}.{sig}` |
 | Захват внутри имени уровня | `Sandbox/Line2/Mill_Stand{stand}/{sig}` | `SBX.L2.STAND{stand}.{sig}` |
+| Номера печи, зоны и пирометра, период 500 мс из узла | `Sandbox/Furnaces/Furnace{furnace}/Zone{zone}/Pyrometer{pyrometer}` | `SBX.FURNACE.F{furnace}.Z{zone}.PYR{pyrometer}` |
 | Фильтр захвата | `Sandbox/Line1/Mill/Stand{stand}/{sig:Speed|Current}` | `SBX.MILL.S{stand}.{sig}` |
 | Пересечение шаблонов и порядок | `Sandbox/*/*/*/{sig}` вместе с шаблонами выше | — |
 | Период из узла | `Sandbox/Line1/Status/{sig}` | — (Ambient — запасной период, Humidity — 10 с) |

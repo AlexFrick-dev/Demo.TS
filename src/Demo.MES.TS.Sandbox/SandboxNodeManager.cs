@@ -99,6 +99,7 @@ public sealed class SandboxNodeManager : CustomNodeManager2
 
             AddPumpingStation(root);
             AddMovementControl(root);
+            AddFurnaces(root);
             AddPredefinedNode(SystemContext, root);
         }
     }
@@ -205,6 +206,37 @@ public sealed class SandboxNodeManager : CustomNodeManager2
         var conveyor = Folder(movement, "Conveyor");
         Variable(conveyor, "Running", DataTypeIds.Boolean, period, t => Cycle(t).ConveyorRunning, "Транспортёр в работе");
         Variable(conveyor, "PipePresent", DataTypeIds.Boolean, period, t => Cycle(t).PipeAtConveyor, "Труба на датчике транспортёра");
+    }
+
+    void AddFurnaces(FolderState root)
+    {
+        const int furnaceCount = 5, zonesPerFurnace = 6, pyrometersPerZone = 2;
+        const int pyrometerCount = furnaceCount * zonesPerFurnace * pyrometersPerZone;
+        const int period = 500;
+        const double waveSeconds = 60;
+
+        var furnaces = Folder(root, "Furnaces");
+        var start = DateTime.UtcNow;
+        int index = 0;
+        for (int f = 1; f <= furnaceCount; f++)
+        {
+            var furnace = Folder(furnaces, $"Furnace{f:00}");
+            for (int z = 1; z <= zonesPerFurnace; z++)
+            {
+                var zone = Folder(furnace, $"Zone{z:00}");
+                double nominal = 800 + (z - 1) * 50 + (f - 1) * 5;
+                for (int p = 1; p <= pyrometersPerZone; p++)
+                {
+                    double amplitude = 5 + index * 0.5;
+                    // Шаг 17 даёт каждому пирометру свою фазу и разносит фазы пары в зоне.
+                    double phase = Math.Tau * (index * 17 % pyrometerCount) / pyrometerCount;
+                    Analog(zone, $"Pyrometer{p:00}", period,
+                        t => Math.Round(nominal + amplitude * Math.Sin(Math.Tau * (t - start).TotalSeconds / waveSeconds + phase), 2),
+                        "°C", $"Температура. Печь {f:00}, зона {z:00}, пирометр {p:00}");
+                    index++;
+                }
+            }
+        }
     }
 
     FolderState AddBurner(int z)
