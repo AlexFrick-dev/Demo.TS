@@ -45,9 +45,12 @@ export function SignalPage() {
   const loadLevels = useCallback(async () => {
     try {
       const list = await mnemoLevelApi.list();
-      setLevels(new Map(list.map((x) => [x.MnemoCode, x])));
+      const current = new Map(list.map((x) => [x.MnemoCode, x]));
+      setLevels(current);
+      return current;
     } catch (e) {
       toast.error(errorText(e));
+      return null;
     }
   }, [toast]);
   useEffect(() => {
@@ -55,7 +58,18 @@ export function SignalPage() {
   }, [loadLevels]);
 
   // Переименовываемый узел дерева
-  const [renaming, setRenaming] = useState<string | null>(null);
+  const [renaming, setRenaming] = useState<MnemoLevel | null>(null);
+
+  async function openRename(path: string) {
+    const current = await loadLevels();
+    if (!current) return;
+    const level = current.get(path);
+    if (!level) {
+      toast.error(`Уровень ${path} не найден`);
+      return;
+    }
+    setRenaming(level);
+  }
 
   // Режим адресов: таблица сигналов и узлы сервера рядом, без попапа
   const [addressing, setAddressing] = useState(false);
@@ -111,7 +125,7 @@ export function SignalPage() {
             servers={serversOf(items)}
             server={server}
             onServer={setServer}
-            selected={node} onSelect={setNode} grafana={grafana} levels={levels} onRename={setRenaming}
+            selected={node} onSelect={setNode} grafana={grafana} levels={levels} onRename={(path) => void openRename(path)}
           />
         )}
         searchBy={(x) => [x.Code, x.MnemoCode, x.Name, x.Address, x.OpcServerName]}
@@ -133,8 +147,7 @@ export function SignalPage() {
       />
       {renaming && (
         <RenameLevel
-          path={renaming}
-          level={levels.get(renaming)}
+          level={renaming}
           onClose={() => setRenaming(null)}
           onSaved={() => {
             setRenaming(null);
@@ -147,17 +160,18 @@ export function SignalPage() {
 }
 
 /** Попап названия уровня мнемокода: путь не меняется, только русское название. */
-function RenameLevel({ path, level, onClose, onSaved }: { path: string; level: MnemoLevel | undefined; onClose: () => void; onSaved: () => void }) {
+function RenameLevel({ level, onClose, onSaved }: { level: MnemoLevel; onClose: () => void; onSaved: () => void }) {
   const toast = useToast();
+  const path = level.MnemoCode;
   const segment = path.slice(path.lastIndexOf(LEVEL_SEPARATOR) + 1);
-  const [name, setName] = useState(level && level.Name !== segment ? level.Name : '');
+  const [name, setName] = useState(level.Name !== segment ? level.Name : '');
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
 
   async function save() {
     setBusy(true);
     try {
-      const result = await mnemoLevelApi.save({ UId: level?.UId ?? EMPTY_UID, MnemoCode: path, Name: name });
+      const result = await mnemoLevelApi.save({ UId: level.UId, MnemoCode: path, Name: name });
       if (result.IsSuccess) {
         toast.success(`«${path}» — ${name}`);
         onSaved();
